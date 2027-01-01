@@ -254,7 +254,10 @@ final class Usage_Index {
 					$attachments[] = (int) $post->ID;
 					continue;
 				}
-				yield self::value( (int) $post->ID, 'content', $post->post_content . "\n" . $post->post_excerpt );
+				yield self::value( (int) $post->ID, 'content', $post->post_content, false, 'post_content' );
+				if ( '' !== $post->post_excerpt ) {
+					yield self::value( (int) $post->ID, 'content', $post->post_excerpt, false, 'post_excerpt' );
+				}
 			}
 			if ( ! $ids ) {
 				return;
@@ -263,9 +266,10 @@ final class Usage_Index {
 		}
 
 		$table   = _get_meta_table( $type );
+		$row_id  = 'user' === $type ? 'umeta_id' : 'meta_id';
 		$ignored = implode( ',', array_fill( 0, count( self::IGNORED_META ), '%s' ) );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders -- Bounded read by indexed ID.
-		$rows = (array) $wpdb->get_results( $wpdb->prepare( "SELECT {$type}_id AS source, meta_key AS name, meta_value AS value FROM {$table} WHERE {$type}_id IN ({$marks}) AND meta_key NOT IN ({$ignored})", array_merge( $ids, self::IGNORED_META ) ) );
+		$rows = (array) $wpdb->get_results( $wpdb->prepare( "SELECT {$type}_id AS source, {$row_id} AS row_id, meta_key AS name, meta_value AS value FROM {$table} WHERE {$type}_id IN ({$marks}) AND meta_key NOT IN ({$ignored})", array_merge( $ids, self::IGNORED_META ) ) );
 		yield from self::fields( $rows, $attachments );
 	}
 
@@ -293,13 +297,13 @@ final class Usage_Index {
 			if ( ! $plain && is_numeric( $row->value ) ) {
 				continue;
 			}
-			yield self::value( (int) $row->source, '' !== $place ? $place : 'field', $row->value, $plain );
+			yield self::value( (int) $row->source, '' !== $place ? $place : 'field', $row->value, $plain, $row->name, (int) ( $row->row_id ?? 0 ) );
 		}
 		foreach ( $rows as $row ) {
 			if ( '_menu_item_object' === $row->name && 'attachment' === $row->value ) {
 				foreach ( $rows as $target ) {
 					if ( $target->source === $row->source && '_menu_item_object_id' === $target->name ) {
-						yield self::value( (int) $row->source, 'content', $target->value, true );
+						yield self::value( (int) $row->source, 'content', $target->value, true, $target->name, (int) ( $target->row_id ?? 0 ) );
 					}
 				}
 			}
@@ -313,10 +317,14 @@ final class Usage_Index {
 	 * @param string $place  Place.
 	 * @param mixed  $value  Stored value.
 	 * @param bool   $plain  Whether the value holds nothing but IDs.
-	 * @return array{source:int, place:string, value:mixed, plain:bool}
+	 * @param string $name   Column, meta key or option.
+	 * @param int    $row    Meta row, 0 for columns and options.
+	 * @return array{source:int, place:string, value:mixed, plain:bool, name:string, row:int}
 	 */
-	private static function value( int $source, string $place, $value, bool $plain = false ): array {
+	private static function value( int $source, string $place, $value, bool $plain = false, string $name = '', int $row = 0 ): array {
 		return array(
+			'name'   => $name,
+			'row'    => $row,
 			'source' => $source,
 			'place'  => $place,
 			'value'  => $value,
@@ -353,7 +361,7 @@ final class Usage_Index {
 		$names = array_column( $rows, null, 'name' );
 		foreach ( $rows as $row ) {
 			if ( in_array( $row->name, $ids, true ) ) {
-				yield self::value( 0, $row->name, $row->value, true );
+				yield self::value( 0, $row->name, $row->value, true, $row->name );
 				continue;
 			}
 			foreach ( self::fields( array_values( array_filter( array( $row, $names[ '_' . $row->name ] ?? null ) ) ) ) as $value ) {
@@ -363,6 +371,17 @@ final class Usage_Index {
 				}
 			}
 		}
+	}
+
+	/**
+	 * The stored values behind the index, for changing them.
+	 *
+	 * @param string $type Source type.
+	 * @param int[]  $ids  Source IDs.
+	 * @return array<int,array{source:int, place:string, value:mixed, plain:bool, name:string, row:int}>
+	 */
+	public static function stored( string $type, array $ids ): array {
+		return iterator_to_array( self::values( $type, $ids ), false );
 	}
 
 	/**
@@ -587,9 +606,10 @@ final class Usage_Index {
 	 * Looks at the website itself for a few files, so the answer before a
 	 * delete does not depend on the background scan.
 	 *
-	 * @param int[] $ids Attachment IDs.
+	 * @param int[] $ids  Attachment IDs.
+	 * @param bool  $full Search all content, even if it takes seconds.
 	 */
-	public static function check_now( array $ids ): void {
+	public static function check_now( array $ids, bool $full = false ): void {
 		global $wpdb;
 		if ( ! self::ready() ) {
 			return;
@@ -614,7 +634,7 @@ final class Usage_Index {
 		}
 
 		// Searching all content takes seconds on large websites; there the index has to do.
-		if ( ! $ids || count( $ids ) > 20 || Usage_Audit::status()['total'] > self::LIVE_LIMIT ) {
+		if ( ! $ids || count( $ids ) > 20 || ( ! $full && Usage_Audit::status()['total'] > self::LIVE_LIMIT ) ) {
 			return;
 		}
 		$content = array();

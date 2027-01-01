@@ -896,6 +896,11 @@
 		if ( 'noalt' === state.current && count && window.mlabMediaFolderAlt ) {
 			$text = $text.add( $( '<button type="button" class="button button-primary" data-describe></button>' ).text( i18n.describe ) );
 		}
+		if ( 'duplicate' === state.current && window.mlabMediaFolderMerge ) {
+			$text = $text.add( $( '<button type="button" class="button button-primary"></button>' ).text( i18n.merge ).on( 'click', function () {
+				window.mlabMediaFolderMerge( afterMove );
+			} ) );
+		}
 		$banner.append(
 			$text,
 			$( '<button type="button" class="button"></button>' ).text( i18n.showAll ).attr( 'data-open-task', '' )

@@ -68,6 +68,8 @@ final class Plugin {
 		add_action( 'rest_api_init', array( new Favorites(), 'register_routes' ) );
 		add_action( 'rest_api_init', array( new Bulk_Details(), 'register_routes' ) );
 		( new Folder_Upload() )->hooks();
+		add_action( 'rest_api_init', array( new Merge_Controller(), 'register_routes' ) );
+		add_action( 'delete_attachment', array( Merge::class, 'clean_up' ) );
 		( new Folder_Zip() )->hooks();
 		( new Folder_Gallery() )->hooks();
 		( new Upload_Naming() )->hooks();

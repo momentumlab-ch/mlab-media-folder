@@ -118,6 +118,7 @@ final class Admin {
 				'favorites'       => __( 'Favourites', 'mlab-media-folder' ),
 				'noFavorites'     => __( 'No favourites yet. Click a file and choose "Add to favourites".', 'mlab-media-folder' ),
 				'details'         => __( 'Edit details', 'mlab-media-folder' ),
+				'merge'           => __( 'Merge duplicates', 'mlab-media-folder' ),
 				/* translators: %d: number of files. */
 				'detailsSaved'    => __( 'Details saved for %d file(s).', 'mlab-media-folder' ),
 				'recent'          => __( 'Recent uploads', 'mlab-media-folder' ),
@@ -301,6 +302,10 @@ final class Admin {
 					),
 				)
 			);
+		}
+		if ( Merge::allowed() ) {
+			wp_enqueue_script( 'mlab-media-folder-merge', MLAB_MEDIA_FOLDER_URL . 'assets/js/merge.js', array( 'jquery', 'wp-api-fetch' ), $this->asset_version( 'assets/js/merge.js' ), true );
+			wp_localize_script( 'mlab-media-folder-merge', 'mlabMediaFolderMergeData', Merge_Controller::script_data() );
 		}
 		wp_enqueue_script( 'mlab-media-folder-details', MLAB_MEDIA_FOLDER_URL . 'assets/js/details.js', array( 'jquery', 'wp-api-fetch' ), $this->asset_version( 'assets/js/details.js' ), true );
 		wp_localize_script(

@@ -76,6 +76,10 @@ jobs:
           grep -qx 'mlab-media-folder/includes/class-folder-upload.php' archive-files.txt
           grep -qx 'mlab-media-folder/assets/js/folder-upload.js' archive-files.txt
           grep -qx 'mlab-media-folder/assets/js/details.js' archive-files.txt
+          grep -qx 'mlab-media-folder/includes/class-reference-rewriter.php' archive-files.txt
+          grep -qx 'mlab-media-folder/includes/class-merge.php' archive-files.txt
+          grep -qx 'mlab-media-folder/includes/class-merge-controller.php' archive-files.txt
+          grep -qx 'mlab-media-folder/assets/js/merge.js' archive-files.txt
           grep -qx 'mlab-media-folder/includes/class-safe-delete.php' archive-files.txt
           grep -qx 'mlab-media-folder/assets/js/safe-delete.js' archive-files.txt
           grep -qx 'mlab-media-folder/includes/class-features.php' archive-files.txt

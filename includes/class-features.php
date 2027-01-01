@@ -103,6 +103,7 @@ final class Features {
 			'media_rights',
 			'folder_zip',
 			'folder_gallery',
+			'merge',
 		);
 
 		$available = in_array( $feature, $free, true )
@@ -148,6 +149,7 @@ final class Features {
 			'media_rights'          => 'pro',
 			'folder_zip'            => 'pro',
 			'folder_gallery'        => 'pro',
+			'merge'                 => 'pro',
 		);
 
 		$out = array();

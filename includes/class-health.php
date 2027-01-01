@@ -189,6 +189,22 @@ final class Health {
 	}
 
 	/**
+	 * Groups of entries with identical file contents.
+	 *
+	 * @return array<int,int[]>
+	 */
+	public static function content_groups(): array {
+		if ( ! self::find_content_duplicates() ) {
+			return array();
+		}
+		$groups = array();
+		foreach ( self::same_value( Content_Audit::HASH_META ) as $row ) {
+			$groups[ $row->file ][] = (int) $row->post_id;
+		}
+		return array_values( $groups );
+	}
+
+	/**
 	 * Entries outside of the trash that share a meta value with another one.
 	 * Two plain steps: a join over the long text column takes minutes in a
 	 * library with many thousand files.

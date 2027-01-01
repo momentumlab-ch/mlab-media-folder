@@ -6,7 +6,7 @@ Ordner für die WordPress-Mediathek: Ordnerbaum, Drag & Drop, Upload direkt in d
 
 | | |
 |---|---|
-| Aktuelle Version | 3.6.0 |
+| Aktuelle Version | 3.7.0 |
 | WordPress | ab 6.5, getestet bis 7.1.3 |
 | PHP | ab 8.0 |
 | Lizenz | GPL-2.0-or-later |
@@ -53,6 +53,8 @@ MomentumLab Core entsperrt Pro über den License-Server-Entitlement-Slug `mlab-m
 **Favoriten.** Jede Person merkt sich im Inspector ihre eigenen Dateien. Die Ansicht «Favoriten» gibt es in der Mediathek und im Medienfenster.
 
 **Ordnerstruktur anlegen.** In den Einstellungen aus einer eingerückten Liste oder aus der Exportdatei einer anderen Website. Bestehende Ordner werden weiterverwendet.
+
+**Duplikate zusammenführen (Pro).** In der Ansicht «Doppelt» die Datei wählen, die bleibt. Eine Vorschau zeigt jede Stelle, die sich ändert. Danach verwenden alle Seiten das Original, die Kopie kommt in den Papierkorb. 30 Tage lang rückgängig machbar. Was das Plugin nicht sicher ändern kann, zum Beispiel Widgets oder Felder anderer Plugins, nennt es zum Anpassen von Hand und lässt die Kopie stehen. Alte Revisionen verweisen weiter auf die Kopie. Nur für Administratoren.
 
 **Ordner als ZIP (Pro).** Im Ordner-Menü lädt «Als ZIP herunterladen» den Ordner mit Unterordnern herunter, mit den hochgeladenen Originalen und nur mit Dateien, die man selbst sehen darf.
 
