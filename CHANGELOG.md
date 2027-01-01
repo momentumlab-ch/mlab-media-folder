@@ -1,5 +1,24 @@
 # Changelog
 
+## [3.0.2] - 2027-01-01
+
+### Fixed
+- The settings page stopped halfway with a fatal error and could not be saved.
+- Clicking a file in the grid did nothing. It now shows the details in the Inspector; "Edit details" opens the native WordPress view for alt text, title and deletion.
+- "Bulk select" selects files by click again; the Inspector no longer intercepts clicks there.
+- Inspector and AI suggestion routes failed on every request. They now require edit rights for the file and access to its folder.
+- Load errors in the Inspector and errors when applying AI metadata are shown instead of being ignored.
+- Folders, bulk select and uploads into the open folder keep working after the details of a file were opened.
+- The workspace header shows the folder mark and name; the logo image shipped with 3.0.1 is damaged and did not load.
+- Saving the settings no longer gives every folder without a colour the default colour.
+
+### Removed
+- "Potentially unused" is withdrawn until page builders, plain links and theme settings are checked: it listed files that are in use.
+- "Rebuild optimized derivatives" is withdrawn: it lost the link to the uploaded original and changed the main file URL. A rebuild still in progress stops.
+
+### Development
+- Regression tests cover every REST callback, the naming preview, the folder colour and clicks in the grid.
+
 ## [3.0.1] - 2026-11-16
 
 ### Fixed

@@ -6,6 +6,10 @@ return array(
 	'language' => 'de_CH',
 	'project-id-version' => 'MomentumLab Media Folder 3.0.0',
 	'messages' => array(
+		'Edit details' => 'Details bearbeiten',
+		'The details could not be loaded here. Open them in the WordPress view.' => 'Die Details konnten hier nicht geladen werden. In der WordPress-Ansicht öffnen.',
+		'Click a file to see its details here.' => 'Auf eine Datei klicken, um hier ihre Details zu sehen.',
+		'No direct usage found. Page builders, links and theme settings are not checked.' => 'Keine direkte Verwendung gefunden. Page-Builder, Links und Theme-Einstellungen werden nicht geprüft.',
 		'Selected files' => 'Ausgewählte Dateien',
 		'%d selected' => '%d ausgewählt',
 		'Select all' => 'Alle auswählen',
