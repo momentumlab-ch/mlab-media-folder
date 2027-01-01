@@ -64,6 +64,8 @@ final class Plugin {
 		( new Large_Files() )->hooks();
 		( new File_Replace() )->hooks();
 		( new Duplicate_Upload() )->hooks();
+		( new Folder_Zip() )->hooks();
+		( new Folder_Gallery() )->hooks();
 		( new Upload_Naming() )->hooks();
 		( new Automation_Queue() )->hooks();
 

@@ -95,6 +95,8 @@ delete_post_meta_by_key( '_mlab_mf_credit' );
 delete_post_meta_by_key( '_mlab_mf_license' );
 delete_post_meta_by_key( '_mlab_mf_expires' );
 delete_post_meta_by_key( '_mlab_mf_duplicate_of' );
+delete_option( 'mlab_mf_gallery_secret' );
+delete_option( 'mlab_mf_gallery_folders' );
 delete_post_meta_by_key( '_mlab_mf_replace_state' );
 
 wp_clear_scheduled_hook( 'mlab_media_folder_audit_batch' );

@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.4.0] - 2027-01-01
+
+### Added
+- Pro: "Download as ZIP" in the folder menu. Contains the uploaded originals of the folder and its subfolders, as far as the user may see them. The archive is streamed without a temporary file. Filter `mlab_media_folder_zip_max_bytes` changes the limit of 2 GB (at most about 4 GB).
+- Pro: folder gallery. Shows the current images of a folder as a block, an Elementor widget, a Divi 4 module or with the shortcode `[mlab_folder_gallery folder="12"]`. Uses the gallery and the lightbox of WordPress, so the theme design applies. Existing galleries keep working without Pro.
+- A gallery of a restricted folder only appears when somebody with access chose the folder. Restricted subfolders and files that are also in another restricted folder stay out. Divi offers only folders without a restriction.
+- Images in a folder gallery count as used in the usage audit. Action `mlab_media_folder_gallery_changed` for page caches.
+
 ## [3.3.0] - 2027-01-01
 
 ### Added

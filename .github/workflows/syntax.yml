@@ -78,6 +78,12 @@ jobs:
           grep -qx 'mlab-media-folder/includes/class-file-replace.php' archive-files.txt
           grep -qx 'mlab-media-folder/includes/class-alt-queue.php' archive-files.txt
           grep -qx 'mlab-media-folder/includes/class-large-files.php' archive-files.txt
+          grep -qx 'mlab-media-folder/includes/class-zip-stream.php' archive-files.txt
+          grep -qx 'mlab-media-folder/includes/class-folder-zip.php' archive-files.txt
+          grep -qx 'mlab-media-folder/includes/class-folder-gallery.php' archive-files.txt
+          grep -qx 'mlab-media-folder/includes/builder/class-elementor-gallery.php' archive-files.txt
+          grep -qx 'mlab-media-folder/includes/builder/class-divi-gallery.php' archive-files.txt
+          grep -qx 'mlab-media-folder/assets/js/gallery-block.js' archive-files.txt
           grep -qx 'mlab-media-folder/includes/class-media-rights.php' archive-files.txt
           grep -qx 'mlab-media-folder/includes/class-duplicate-upload.php' archive-files.txt
           grep -qx 'mlab-media-folder/includes/class-structure-import.php' archive-files.txt

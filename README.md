@@ -6,7 +6,7 @@ Ordner für die WordPress-Mediathek: Ordnerbaum, Drag & Drop, Upload direkt in d
 
 | | |
 |---|---|
-| Aktuelle Version | 3.3.0 |
+| Aktuelle Version | 3.4.0 |
 | WordPress | ab 6.5, getestet bis 7.1.3 |
 | PHP | ab 8.0 |
 | Lizenz | GPL-2.0-or-later |
@@ -45,6 +45,10 @@ MomentumLab Core entsperrt Pro über den License-Server-Entitlement-Slug `mlab-m
 **Doppelter Upload.** Ist eine hochgeladene Datei schon in der Mediathek, erscheint dort ein Hinweis mit der Wahl, welche bleibt. Der Upload wird nie blockiert.
 
 **Ordnerstruktur anlegen.** In den Einstellungen aus einer eingerückten Liste oder aus der Exportdatei einer anderen Website. Bestehende Ordner werden weiterverwendet.
+
+**Ordner als ZIP (Pro).** Im Ordner-Menü lädt «Als ZIP herunterladen» den Ordner mit Unterordnern herunter, mit den hochgeladenen Originalen und nur mit Dateien, die man selbst sehen darf.
+
+**Ordner-Galerie (Pro).** Zeigt die aktuellen Bilder eines Ordners auf der Website: als Block, Elementor-Widget, Divi-Modul oder mit `[mlab_folder_gallery folder="12"]`. Neue Bilder im Ordner erscheinen automatisch. Eingeschränkte Ordner erscheinen nur, wenn jemand mit Zugriff sie ausgewählt hat; in Divi stehen sie nicht zur Wahl. Das Divi-Modul ist für Divi 4, in Divi 5 den Shortcode verwenden. Mit einem Seiten-Cache erscheinen neue Bilder erst, wenn er erneuert ist.
 
 **Workflow «Zu erledigen».** Die Leiste führt durch sortieren, beschreiben und prüfen. «Nächster Schritt» zeigt die erste offene Aufgabe. «Doppelt» erkennt sowohl mehrere Einträge mit derselben physischen Datei als auch Kopien mit identischem SHA-256-Inhalt. «Datei fehlt» basiert nach dem ersten Hintergrundlauf auf einer vollständigen Prüfung der Mediathek. Die normale Mediathek blendet nur zusätzliche Einträge aus, die wirklich dieselbe physische Datei teilen; eigenständige Dateien mit identischem Inhalt bleiben sichtbar, bis sie bewusst bereinigt werden. Gemeinsame Dateien sind beim Löschen eines Attachment-Eintrags geschützt.
 
@@ -136,6 +140,8 @@ uninstall.php              Aufräumen beim Löschen
 | Filter `mlab_media_folder_manage_capability` | `upload_files` | Wer Ordner anlegt und eigene Ordner umbenennt, verschiebt und löscht |
 | Filter `mlab_media_folder_manage_others_capability` | `edit_others_posts` | Wer auch Ordner anderer Personen ändert |
 | Filter `mlab_media_folder_large_file_bytes` | 1 MB | Ab welcher Grösse eine Datei unter «Grosse Dateien» steht |
+| Action `mlab_media_folder_gallery_changed` | – | Nach dem Verschieben von Dateien, wenn es Ordner-Galerien gibt, zum Beispiel zum Leeren eines Seiten-Caches |
+| Filter `mlab_media_folder_zip_max_bytes` | 2 GB | Grösster Ordner-Download, höchstens rund 4 GB |
 | Filter `mlab_media_folder_rights_notice_days` | 30 | Wie viele Tage vorher ablaufende Bildrechte erscheinen |
 | Filter `mlab_media_folder_duplicate_upload_max_bytes` | 200 MB | Bis zu welcher Grösse Uploads verglichen werden, 0 schaltet den Vergleich aus |
 | Action `mlab_media_folder_file_replaced` | – | Nach dem Ersetzen einer Datei, zum Beispiel zum Leeren eines Caches |

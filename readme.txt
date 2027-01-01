@@ -4,7 +4,7 @@ Tags: media, folders, media library, organize, drag and drop
 Requires at least: 6.5
 Tested up to: 7.1.3
 Requires PHP: 8.0
-Stable tag: 3.3.0
+Stable tag: 3.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -51,6 +51,9 @@ Developer hooks
 * `mlab_media_folder_manage_capability` (default `upload_files`): who can create folders and rename, move and delete their own.
 * `mlab_media_folder_manage_others_capability` (default `edit_others_posts`): who can also change folders created by others.
 * `mlab_media_folder_large_file_bytes` (default 1 MB): from which size a file is listed under "Large files".
+* Shortcode `[mlab_folder_gallery folder="12" columns="3" limit="24" order="newest|oldest|title" captions="none|caption|credit" subfolders="no" lightbox="yes" crop="yes" size="large"]` (Pro).
+* Action `mlab_media_folder_gallery_changed`: runs after files were moved on a website with folder galleries, for example to clear a page cache.
+* `mlab_media_folder_zip_max_bytes` (default 2 GB): largest folder download.
 * `mlab_media_folder_rights_notice_days` (default 30): how many days in advance expiring image rights are listed.
 * `mlab_media_folder_duplicate_upload_max_bytes` (default 200 MB, 0 = off): up to which size an upload is compared with the library.
 * Action `mlab_media_folder_file_replaced`: runs after a file was replaced, for example to clear a cache.
@@ -60,6 +63,10 @@ Developer hooks
 * Define `MLAB_MEDIA_FOLDER_KEEP_DATA` as `true` to keep the folders when the plugin is deleted.
 
 == Changelog ==
+
+= 3.4.0 =
+* New in Pro: download a folder with its subfolders as a ZIP file.
+* New in Pro: folder gallery for the block editor, Elementor, Divi and as a shortcode. New images in the folder appear automatically.
 
 = 3.3.0 =
 * New: a notice shows when an uploaded file is already in the library. You decide which one to keep.

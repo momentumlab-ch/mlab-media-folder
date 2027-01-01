@@ -98,6 +98,8 @@ final class Features {
 			'advanced_folder_style',
 			'file_replace',
 			'media_rights',
+			'folder_zip',
+			'folder_gallery',
 		);
 
 		$available = in_array( $feature, $free, true )
@@ -141,6 +143,8 @@ final class Features {
 			'advanced_folder_style' => 'pro',
 			'file_replace'          => 'pro',
 			'media_rights'          => 'pro',
+			'folder_zip'            => 'pro',
+			'folder_gallery'        => 'pro',
 		);
 
 		$out = array();
