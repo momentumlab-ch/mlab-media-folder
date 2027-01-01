@@ -244,7 +244,7 @@ final class Admin {
 		wp_enqueue_script( 'mlab-media-folder-library', MLAB_MEDIA_FOLDER_URL . 'assets/js/media-library.js', array( 'jquery', 'wp-api-fetch' ), $this->asset_version( 'assets/js/media-library.js' ), true );
 		wp_localize_script( 'mlab-media-folder-library', 'mlabMediaFolderLibrary', $data );
 
-		wp_enqueue_script( 'mlab-media-folder-workspace', MLAB_MEDIA_FOLDER_URL . 'assets/js/workspace.js', array( 'jquery', 'wp-api-fetch' ), $this->asset_version( 'assets/js/workspace.js' ), true );
+		wp_enqueue_script( 'mlab-media-folder-workspace', MLAB_MEDIA_FOLDER_URL . 'assets/js/workspace.js', array( 'jquery', 'wp-api-fetch', 'mlab-media-folder-library' ), $this->asset_version( 'assets/js/workspace.js' ), true );
 		wp_localize_script(
 			'mlab-media-folder-workspace',
 			'mlabMediaFolderWorkspace',
@@ -252,8 +252,9 @@ final class Admin {
 				'restPath'      => '/' . Rest_Controller::NAMESPACE,
 				'param'         => Query::PARAM,
 				'settingsUrl'   => admin_url( 'upload.php?page=' . Settings_Page::SLUG ),
-				'brandMark'     => MLAB_MEDIA_FOLDER_URL . 'assets/images/media-folder-logo.png',
+				'brandMark'     => MLAB_MEDIA_FOLDER_URL . 'assets/images/media-folder-mark.svg',
 				'version'       => MLAB_MEDIA_FOLDER_VERSION,
+				'itemUrl'       => admin_url( 'upload.php?item=' ),
 				'uploadUrl'     => admin_url( 'media-new.php' ),
 				'features'      => Features::matrix(),
 				'canSettings'   => current_user_can( Plugin::settings_capability() ),
@@ -267,8 +268,10 @@ final class Admin {
 					'upload'      => __( 'Upload', 'mlab-media-folder' ),
 					'selection'   => __( 'Selection', 'mlab-media-folder' ),
 					'inspector'   => __( 'Inspector', 'mlab-media-folder' ),
-					'inspectHint' => __( 'Search for a media item and open it here to inspect its metadata and health status.', 'mlab-media-folder' ),
+					'inspectHint' => __( 'Click a file to see its details here.', 'mlab-media-folder' ),
 					'close'       => __( 'Close inspector', 'mlab-media-folder' ),
+					'edit'        => __( 'Edit details', 'mlab-media-folder' ),
+					'loadError'   => __( 'The details could not be loaded here. Open them in the WordPress view.', 'mlab-media-folder' ),
 					'filename'    => __( 'Filename', 'mlab-media-folder' ),
 					'folder'      => __( 'Folder', 'mlab-media-folder' ),
 					'unfiled'     => __( 'Unfiled', 'mlab-media-folder' ),

@@ -43,6 +43,9 @@ final class Query {
 
 	/**
 	 * Value for files that appear unused after a complete conservative usage audit.
+	 *
+	 * Not listed in TASKS: the audit does not see page builders, plain URLs or
+	 * theme settings yet, so the view would show files that are in use.
 	 */
 	const UNUSED = 'unused';
 
@@ -64,7 +67,7 @@ final class Query {
 	/**
 	 * Views that list files needing attention instead of a folder.
 	 */
-	const TASKS = array( self::RECENT, self::UNFILED, self::NO_ALT, self::UNUSED, self::UNATTACHED, self::DUPLICATE, self::MISSING );
+	const TASKS = array( self::RECENT, self::UNFILED, self::NO_ALT, self::UNATTACHED, self::DUPLICATE, self::MISSING );
 
 	/**
 	 * Registers hooks.

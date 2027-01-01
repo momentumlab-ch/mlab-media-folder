@@ -100,7 +100,8 @@ final class Settings_Page {
 				$users = isset( $rules['users'] )
 					? preg_split( '/[\s,]+/', sanitize_text_field( (string) $rules['users'] ) )
 					: array();
-				Folder_Permissions::save( $folder_id, $roles, is_array( $users ) ? $users : array(), (string) ( $rules['color'] ?? '' ) );
+				$color = Folder_Permissions::submitted_color( (string) ( $rules['color'] ?? '' ), Folder_Permissions::get( $folder_id )['color'] );
+				Folder_Permissions::save( $folder_id, $roles, is_array( $users ) ? $users : array(), $color );
 			}
 		}
 
@@ -179,7 +180,7 @@ final class Settings_Page {
 	 * Start the explicit Pro rebuild of existing image derivatives.
 	 */
 	public function bulk_optimize(): void {
-		if ( ! current_user_can( Plugin::settings_capability() ) || ! Features::is_pro() ) {
+		if ( ! current_user_can( Plugin::settings_capability() ) || ! Features::is_pro() || ! Bulk_Optimize::ENABLED ) {
 			wp_die( esc_html__( 'You are not allowed to run bulk image optimization.', 'mlab-media-folder' ), '', array( 'response' => 403 ) );
 		}
 		check_admin_referer( 'mlab_media_folder_bulk_optimize' );
@@ -381,7 +382,7 @@ final class Settings_Page {
 							</label>
 						</div>
 
-						<?php if ( $is_pro ) : ?>
+						<?php if ( $is_pro && Bulk_Optimize::ENABLED ) : ?>
 							<div class="mlab-mf-bulk-state">
 								<div>
 									<strong><?php esc_html_e( 'Existing library', 'mlab-media-folder' ); ?></strong>
@@ -453,7 +454,7 @@ final class Settings_Page {
 										</select>
 									</label>
 									<label class="mlab-mf-field"><span><?php esc_html_e( 'Specific user IDs', 'mlab-media-folder' ); ?></span><input type="text" name="permissions[<?php echo (int) $folder['id']; ?>][users]" value="<?php echo esc_attr( implode( ', ', $rules['users'] ) ); ?>" placeholder="12, 44"></label>
-									<label class="mlab-mf-field"><span><?php esc_html_e( 'Folder color', 'mlab-media-folder' ); ?></span><input type="color" name="permissions[<?php echo (int) $folder['id']; ?>][color]" value="<?php echo esc_attr( '' !== $rules['color'] ? $rules['color'] : '#f2aa00' ); ?>"></label>
+									<label class="mlab-mf-field"><span><?php esc_html_e( 'Folder color', 'mlab-media-folder' ); ?></span><input type="color" name="permissions[<?php echo (int) $folder['id']; ?>][color]" value="<?php echo esc_attr( '' !== $rules['color'] ? $rules['color'] : Folder_Permissions::DEFAULT_COLOR ); ?>"></label>
 								</div>
 							<?php endforeach; ?>
 						</div>

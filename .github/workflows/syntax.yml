@@ -31,6 +31,7 @@ jobs:
       - name: Behaviour regression tests
         run: |
           for test in tests/test-*.php; do php "$test"; done
+          for test in tests/test-*.js; do node "$test"; done
       - name: Validate version consistency
         run: |
           header=$(sed -n 's/^ \* Version:[[:space:]]*//p' mlab-media-folder.php)

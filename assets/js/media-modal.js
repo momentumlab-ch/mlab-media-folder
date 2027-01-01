@@ -31,7 +31,8 @@
 	 * @return {string} '' (all), 'none' or a folder ID.
 	 */
 	function currentFolder() {
-		var frame = media.frame;
+		// On the media library screen this is the grid, even after a details dialog was open.
+		var frame = window.mlabMediaFolderFrame ? window.mlabMediaFolderFrame() : media.frame;
 		var state = frame && frame.state && frame.state();
 		var library = state && state.get && state.get( 'library' );
 		var value = library && library.props ? library.props.get( PARAM ) : '';
@@ -67,11 +68,6 @@
 				text: _.escape( i18n.noAlt ),
 				props: { mlab_folder: 'noalt' },
 				priority: 4,
-			};
-			filters.unused = {
-				text: _.escape( i18n.unused ),
-				props: { mlab_folder: 'unused' },
-				priority: 5,
 			};
 			filters.unattached = {
 				text: _.escape( i18n.unattached ),

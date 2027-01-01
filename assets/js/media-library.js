@@ -36,7 +36,7 @@
 	TASKS.unattached = { total: 'unattached', label: 'unattached', icon: 'dashicons-admin-page', next: 'nextUnattached', found: 'foundUnattached', todo: 'doUnattached' };
 	TASKS.duplicate = { total: 'duplicate', label: 'duplicate', icon: 'dashicons-images-alt2', next: 'nextDuplicate', found: 'foundDuplicate', todo: 'doDuplicate' };
 	TASKS.missing = { total: 'missing', label: 'missing', icon: 'dashicons-warning', next: 'nextMissing', found: 'foundMissing', todo: 'doMissing' };
-	var TASK_ORDER = [ 'recent', data.unfiled, 'noalt', 'unused', 'unattached', 'duplicate', 'missing' ];
+	var TASK_ORDER = [ 'recent', data.unfiled, 'noalt', 'unattached', 'duplicate', 'missing' ];
 
 	var state = {
 		folders: data.folders || [],
@@ -222,8 +222,22 @@
 
 	/* ---------- media library integration ---------- */
 
-	function gridLibrary() {
+	/**
+	 * Frame of the media grid. Opening the details of a file replaces
+	 * wp.media.frame with the details dialog, which knows the grid as its
+	 * controller; without this the folders stop working after the first visit.
+	 *
+	 * @return {Object|null} Frame.
+	 */
+	function libraryFrame() {
 		var frame = wp.media && wp.media.frame;
+		var controller = frame && frame.options && frame.options.controller;
+		return ( controller && controller.isModeActive ? controller : frame ) || null;
+	}
+	window.mlabMediaFolderFrame = libraryFrame;
+
+	function gridLibrary() {
+		var frame = libraryFrame();
 		var s = frame && frame.state && frame.state();
 		return s && s.get ? s.get( 'library' ) : null;
 	}
@@ -1132,7 +1146,7 @@
 		} );
 		$doc.on( 'dragstart', '.attachments-browser li.attachment', function ( event ) {
 			var id = parseInt( $( this ).attr( 'data-id' ), 10 );
-			var frame = wp.media && wp.media.frame;
+			var frame = libraryFrame();
 			var selection = frame && frame.state && frame.state().get( 'selection' );
 			var selected = selection ? selection.pluck( 'id' ) : [];
 			startFileDrag( event, selected.indexOf( id ) !== -1 ? selected : [ id ] );
@@ -1145,7 +1159,8 @@
 	var SCROLL_EDGE = 48;
 
 	function gridFrame() {
-		return wp.media && wp.media.frame && wp.media.frame.isModeActive ? wp.media.frame : null;
+		var frame = libraryFrame();
+		return frame && frame.isModeActive ? frame : null;
 	}
 
 	function gridSelection() {

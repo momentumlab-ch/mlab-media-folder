@@ -84,7 +84,7 @@ final class Naming {
 				'original_name' => 'img-8421',
 				'folder'        => 'event-2026',
 				'author'        => 'redaktion',
-				'date'          => new DateTimeImmutable( '2026-11-16', wp_timezone() ),
+				'date'          => new \DateTimeImmutable( '2026-11-16', wp_timezone() ),
 			)
 		) . '.jpg';
 	}

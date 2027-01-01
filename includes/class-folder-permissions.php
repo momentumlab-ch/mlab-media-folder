@@ -20,6 +20,11 @@ final class Folder_Permissions {
 	const CONFIGURED_OPTION = 'mlab_media_folder_permissions_configured';
 
 	/**
+	 * Shown in the colour field of a folder without a colour, which cannot be empty.
+	 */
+	const DEFAULT_COLOR = '#f2aa00';
+
+	/**
 	 * Request-local cache of inaccessible folder IDs by user.
 	 *
 	 * @var array<int,int[]>
@@ -176,6 +181,17 @@ final class Folder_Permissions {
 		}
 		self::$inaccessible_cache = array();
 		Folders::clear_cache();
+	}
+
+	/**
+	 * Colour to store from the settings form. An untouched field of a folder
+	 * without a colour sends the default and must not colour the folder.
+	 *
+	 * @param string $submitted Submitted colour.
+	 * @param string $stored    Stored colour, empty for none.
+	 */
+	public static function submitted_color( string $submitted, string $stored ): string {
+		return '' === $stored && self::DEFAULT_COLOR === strtolower( $submitted ) ? '' : $submitted;
 	}
 
 	/**

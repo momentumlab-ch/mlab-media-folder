@@ -11,6 +11,12 @@
 	var $inspector;
 	var timer;
 	var inspectorMode = false;
+	var inspectRequest = 0;
+	var inspectedId = 0;
+
+	function gridFrame() {
+		return window.mlabMediaFolderFrame ? window.mlabMediaFolderFrame() : null;
+	}
 
 	function escapeHtml( value ) {
 		return $( '<div>' ).text( value == null ? '' : String( value ) ).html();
@@ -107,20 +113,62 @@
 			'</div>' +
 			( item.ai.available ? '<div class="mlab-mf-ai-box"><strong>' + escapeHtml( data.workspaceI18n.aiMetadata ) + '</strong><p>' + escapeHtml( item.ai.key ? data.workspaceI18n.aiReady : data.workspaceI18n.aiNeedsKey ) + '</p><button type="button" class="button mlab-mf-ai-suggest" data-id="' + item.id + '"' + ( item.ai.key ? '' : ' disabled' ) + '>' + escapeHtml( data.workspaceI18n.generate ) + '</button><div class="mlab-mf-ai-output"></div></div>' : '' )
 		).addClass( 'is-open' ).removeAttr( 'hidden' );
+		$inspector.find( '.mlab-mf-inspector-meta' ).before( editLink( item.id ) );
+		$( 'body' ).addClass( 'mlab-mf-inspector-open' );
+	}
+
+	/**
+	 * Link to the native details, where alt text, title and deletion live.
+	 *
+	 * @param {number} id Attachment ID.
+	 * @return {jQuery} Link.
+	 */
+	function editLink( id ) {
+		return $( '<a class="button button-primary mlab-mf-inspector-edit"></a>' )
+			.attr( { href: data.itemUrl + id, 'data-id': id } )
+			.text( data.workspaceI18n.edit );
+	}
+
+	/**
+	 * Inspector with a heading, a close button and one line of text.
+	 *
+	 * @param {string} text Text.
+	 */
+	function renderMessage( text ) {
+		$inspector.removeClass( 'is-loading' ).empty().append(
+			$( '<div class="mlab-mf-inspector-head"></div>' ).append(
+				$( '<div></div>' ).append(
+					$( '<span class="mlab-mf-kicker"></span>' ).text( data.workspaceI18n.selection ),
+					$( '<h2></h2>' ).text( data.workspaceI18n.inspector )
+				),
+				$( '<button type="button" class="mlab-mf-inspector-close"></button>' ).attr( 'aria-label', data.workspaceI18n.close ).text( '×' )
+			),
+			$( '<p class="mlab-mf-inspector-empty"></p>' ).text( text )
+		).addClass( 'is-open' ).removeAttr( 'hidden' );
 		$( 'body' ).addClass( 'mlab-mf-inspector-open' );
 	}
 
 	function inspect( id ) {
+		var request = ++inspectRequest;
 		inspectorMode = true;
+		inspectedId = id;
 		closeResults();
 		$inspector.removeAttr( 'hidden' ).addClass( 'is-loading' ).html( '<span class="spinner is-active"></span>' );
 		wp.apiFetch( { path: data.restPath + '/attachment/' + id } )
 			.then( function ( response ) {
+				// A newer click or the close button wins over a late answer.
+				if ( request !== inspectRequest ) {
+					return;
+				}
 				$inspector.removeClass( 'is-loading' );
 				renderInspector( response );
 			} )
 			.catch( function () {
-				$inspector.removeClass( 'is-loading' ).attr( 'hidden', true );
+				if ( request !== inspectRequest ) {
+					return;
+				}
+				renderMessage( data.workspaceI18n.loadError );
+				$inspector.append( editLink( id ) );
 			} );
 	}
 
@@ -159,7 +207,11 @@
 				description: $inspector.find( '.mlab-mf-ai-description' ).val(),
 				tags: tags,
 			},
-		} ).then( renderInspector );
+		} )
+			.then( renderInspector )
+			.catch( function ( error ) {
+				window.alert( error && error.message ? error.message : data.workspaceI18n.error );
+			} );
 	}
 
 	function build() {
@@ -174,7 +226,8 @@
 
 		$workspace = $( '<header class="mlab-mf-workspace"></header>' );
 		var $brand = $( '<div class="mlab-mf-workspace-brand"></div>' )
-			.append( $( '<img class="mlab-mf-workspace-logo" alt="MomentumLab Media Folder">' ).attr( 'src', data.brandMark ) );
+			.append( $( '<img class="mlab-mf-workspace-mark" alt="" width="40" height="40">' ).attr( 'src', data.brandMark ) )
+			.append( $( '<strong class="mlab-mf-workspace-name"></strong>' ).text( 'MomentumLab Media Folder' ) );
 
 		var $meta = $( '<div class="mlab-mf-workspace-meta"></div>' )
 			.append( $( '<span class="mlab-mf-version-badge"></span>' ).text( 'v' + data.version ) )
@@ -208,24 +261,27 @@
 		// Third-party WordPress notices remain outside the MomentumLab workspace.
 		$wrap.children( '.notice, .updated, .error' ).not( '.mlab-mf-own-notice, .mlab-media-folder-audit-notice' ).insertBefore( $shell );
 
-		$inspector = $( '<aside class="mlab-mf-inspector" aria-live="polite"></aside>' )
-			.html(
-				'<div class="mlab-mf-inspector-head"><div><span class="mlab-mf-kicker">' +
-				escapeHtml( data.workspaceI18n.selection ) +
-				'</span><h2>' + escapeHtml( data.workspaceI18n.inspector ) +
-				'</h2></div></div><p class="mlab-mf-inspector-empty">' +
-				escapeHtml( data.workspaceI18n.inspectHint ) + '</p>'
-			)
-			.appendTo( $layout );
+		$inspector = $( '<aside class="mlab-mf-inspector" aria-live="polite"></aside>' ).appendTo( $layout );
+		renderMessage( data.workspaceI18n.inspectHint );
 
 		inspectorMode = true;
-		$( 'body' ).addClass( 'mlab-mf-inspector-open' );
 	}
+
+	/**
+	 * Whether the grid is in core's "Bulk select" mode.
+	 *
+	 * @return {boolean} True while files are being selected.
+	 */
+	function isSelecting() {
+		var frame = gridFrame();
+		return !! ( frame && frame.isModeActive && frame.isModeActive( 'select' ) );
+	}
+
 	function captureAttachmentClick( event ) {
-		if ( ! inspectorMode ) {
+		if ( ! inspectorMode || isSelecting() ) {
 			return;
 		}
-		var attachment = event.target.closest && event.target.closest( '.attachment[data-id]' );
+		var attachment = event.target.closest && event.target.closest( '.mlab-mf-shell .attachment[data-id]' );
 		if ( ! attachment || event.target.closest( '.mlab-mf-workspace, .mlab-mf-inspector' ) ) {
 			return;
 		}
@@ -258,8 +314,25 @@
 			} )
 			.on( 'click', '.mlab-mf-inspector-close', function () {
 				inspectorMode = false;
+				inspectRequest++;
 				$inspector.attr( 'hidden', true ).removeClass( 'is-open' );
 				$( 'body' ).removeClass( 'mlab-mf-inspector-open' );
+			} )
+			.on( 'click', '.mlab-mf-inspector-edit', function ( event ) {
+				// Open the details over the grid; the link itself covers files that are not loaded there.
+				var frame = gridFrame();
+				var library = frame && frame.state && frame.state() && frame.state().get( 'library' );
+				var model = library && library.get( parseInt( $( this ).attr( 'data-id' ), 10 ) );
+				if ( model && ! event.ctrlKey && ! event.metaKey && ! event.shiftKey ) {
+					event.preventDefault();
+					frame.trigger( 'edit:attachment', model );
+				}
+			} )
+			.on( 'ajaxComplete', function ( event, xhr, settings ) {
+				var body = settings && 'string' === typeof settings.data ? settings.data : '';
+				if ( inspectedId && inspectorMode && /(^|&)action=save-attachment(&|$)/.test( body ) && new RegExp( '(^|&)id=' + inspectedId + '(&|$)' ).test( body ) ) {
+					inspect( inspectedId );
+				}
 			} )
 			.on( 'click', '.mlab-mf-folder-drawer-toggle', function () {
 				$( 'body' ).toggleClass( 'mlab-mf-folder-drawer-open' );
@@ -269,8 +342,7 @@
 					$inspector.find( '.mlab-mf-inspector-close' ).trigger( 'click' );
 				} else {
 					inspectorMode = true;
-					$inspector.removeAttr( 'hidden' ).addClass( 'is-open' ).html( '<p class="mlab-mf-inspector-empty">' + escapeHtml( data.workspaceI18n.inspectHint ) + '</p>' );
-					$( 'body' ).addClass( 'mlab-mf-inspector-open' );
+					renderMessage( data.workspaceI18n.inspectHint );
 				}
 			} )
 			.on( 'click', '.mlab-mf-ai-suggest', function () {
