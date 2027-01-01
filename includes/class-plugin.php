@@ -47,6 +47,7 @@ final class Plugin {
 		add_action( 'init', array( Tags::class, 'register' ) );
 		add_action( 'init', array( $this, 'maybe_upgrade' ), 20 );
 		add_action( 'rest_api_init', array( new Rest_Controller(), 'register_routes' ) );
+		add_action( 'rest_api_init', array( new Alt_Queue(), 'register_routes' ) );
 
 		( new Health() )->hooks();
 		( new Background_Audit() )->hooks();
@@ -59,6 +60,8 @@ final class Plugin {
 		( new Image_Optimization() )->hooks();
 		( new Bulk_Optimize() )->hooks();
 		( new Size_Rebuild() )->hooks();
+		( new Large_Files() )->hooks();
+		( new File_Replace() )->hooks();
 		( new Upload_Naming() )->hooks();
 		( new Automation_Queue() )->hooks();
 

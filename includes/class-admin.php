@@ -150,6 +150,15 @@ final class Admin {
 				'noAlt'           => __( 'No alt text', 'mlab-media-folder' ),
 				'unused'          => __( 'Potentially unused', 'mlab-media-folder' ),
 				'usageScanning'   => __( 'Usage audit running…', 'mlab-media-folder' ),
+				'large'           => __( 'Large files', 'mlab-media-folder' ),
+				/* translators: %d: number of files. */
+				'nextLarge'       => __( 'Check %d large files that slow down your website.', 'mlab-media-folder' ),
+				/* translators: %s: file size, for example 1 MB. */
+				'foundLarge'      => sprintf( __( 'Files of %s or more, largest first.', 'mlab-media-folder' ), size_format( Large_Files::limit() ) ),
+				'doLarge'         => Features::available( 'file_replace' )
+					? __( 'Click a file and choose "Replace file" to upload a smaller version. The address stays the same.', 'mlab-media-folder' )
+					: __( 'Delete files you no longer need, or upload a smaller version and use it instead.', 'mlab-media-folder' ),
+				'describe'        => __( 'Describe images one by one', 'mlab-media-folder' ),
 				'unattached'      => __( 'Not in a page', 'mlab-media-folder' ),
 				/* translators: 1: number of images shown, 2: number of entries in the library. */
 				'countNote'       => __( '%1$d images shown, %2$d entries in the library. The library shows each file once and hides entries without a file. See "Duplicates" and "File missing".', 'mlab-media-folder' ),
@@ -183,7 +192,7 @@ final class Admin {
 				'foundUnfiled'    => __( 'Files in the library that are in no folder, for example new uploads.', 'mlab-media-folder' ),
 				'doUnfiled'       => __( 'Drag them onto a folder, or select them (Bulk select) and use "Move to…".', 'mlab-media-folder' ),
 				'foundNoAlt'      => __( 'Images whose alternative text is empty. Screen readers and search engines depend on it.', 'mlab-media-folder' ),
-				'doNoAlt'         => __( 'Click an image and fill in "Alternative Text" in the details.', 'mlab-media-folder' ),
+				'doNoAlt'         => __( 'Describe the images one by one. Mark purely decorative images as decoration.', 'mlab-media-folder' ),
 				'foundUnused'     => __( 'Files with no attachment parent and no reference found by the completed background usage audit. This is intentionally conservative.', 'mlab-media-folder' ),
 				'doUnused'        => __( 'Review before deleting. External URLs, custom fields or plugin-specific references may not be detectable.', 'mlab-media-folder' ),
 				'foundUnattached' => __( 'Files that were not uploaded from a page or post. Some of them may be unused.', 'mlab-media-folder' ),
@@ -247,6 +256,38 @@ final class Admin {
 		wp_localize_script( 'mlab-media-folder-library', 'mlabMediaFolderLibrary', $data );
 
 		wp_enqueue_script( 'mlab-media-folder-workspace', MLAB_MEDIA_FOLDER_URL . 'assets/js/workspace.js', array( 'jquery', 'wp-api-fetch', 'mlab-media-folder-library' ), $this->asset_version( 'assets/js/workspace.js' ), true );
+		wp_enqueue_script( 'mlab-media-folder-alt-queue', MLAB_MEDIA_FOLDER_URL . 'assets/js/alt-queue.js', array( 'jquery', 'wp-api-fetch' ), $this->asset_version( 'assets/js/alt-queue.js' ), true );
+		wp_localize_script(
+			'mlab-media-folder-alt-queue',
+			'mlabMediaFolderAltData',
+			array(
+				'restPath' => '/' . Rest_Controller::NAMESPACE,
+				'ai'       => Features::available( 'ai_metadata' ) && 'none' !== Automation_Settings::api_key_source(),
+				'i18n'     => array(
+					'title'          => __( 'Describe images', 'mlab-media-folder' ),
+					/* translators: 1: current image, 2: number of images. */
+					'progress'       => __( 'Image %1$d of %2$d', 'mlab-media-folder' ),
+					'label'          => __( 'What can be seen in the image?', 'mlab-media-folder' ),
+					'hint'           => __( 'One short sentence is enough. Press Enter to save and continue.', 'mlab-media-folder' ),
+					/* translators: %s: page title. */
+					'page'           => __( 'uploaded to "%s"', 'mlab-media-folder' ),
+					'save'           => __( 'Save and next', 'mlab-media-folder' ),
+					'skip'           => __( 'Skip', 'mlab-media-folder' ),
+					'back'           => __( 'Back', 'mlab-media-folder' ),
+					'decorative'     => __( 'Only decoration', 'mlab-media-folder' ),
+					'decorativeHint' => __( 'Screen readers skip this image. It no longer appears in the list.', 'mlab-media-folder' ),
+					'suggest'        => __( 'Generate suggestion', 'mlab-media-folder' ),
+					'suggesting'     => __( 'Generating suggestion…', 'mlab-media-folder' ),
+					'empty'          => __( 'Please enter a text, or choose "Skip" or "Only decoration".', 'mlab-media-folder' ),
+					/* translators: %d: number of images. */
+					'done'           => __( 'Done. Images edited: %d', 'mlab-media-folder' ),
+					'nothing'        => __( 'No more images to describe.', 'mlab-media-folder' ),
+					'retry'          => __( 'Try again', 'mlab-media-folder' ),
+					'close'          => __( 'Close', 'mlab-media-folder' ),
+					'error'          => __( 'That did not work. Please try again.', 'mlab-media-folder' ),
+				),
+			)
+		);
 		wp_localize_script(
 			'mlab-media-folder-workspace',
 			'mlabMediaFolderWorkspace',
@@ -285,6 +326,14 @@ final class Admin {
 					'duplicate'   => __( 'Duplicate', 'mlab-media-folder' ),
 					'missing'     => __( 'File missing', 'mlab-media-folder' ),
 					'noAlt'       => __( 'No alt text', 'mlab-media-folder' ),
+					'decorative'  => __( 'Decoration, needs no text', 'mlab-media-folder' ),
+					'replace'     => __( 'Replace file', 'mlab-media-folder' ),
+					'replaceInfo' => __( 'The address stays the same, so every page shows the new file. The old file is deleted and cannot be restored.', 'mlab-media-folder' ),
+					'replaceNow'  => __( 'Replace now', 'mlab-media-folder' ),
+					'replacing'   => __( 'Replacing the file…', 'mlab-media-folder' ),
+					'replaced'    => __( 'File replaced. If you still see the old one, reload the page or clear the cache.', 'mlab-media-folder' ),
+					'newFile'     => __( 'New file', 'mlab-media-folder' ),
+					'cancel'      => __( 'Cancel', 'mlab-media-folder' ),
 					'aiMetadata'  => __( 'AI metadata', 'mlab-media-folder' ),
 					'aiReady'     => __( 'Generate a suggestion with the API key configured for this site.', 'mlab-media-folder' ),
 					'aiNeedsKey'  => __( 'Add the customer API key in Media Folder settings first.', 'mlab-media-folder' ),
@@ -392,7 +441,7 @@ final class Admin {
 		if ( ! $path ) {
 			$todo[] = esc_html__( 'Choose a folder', 'mlab-media-folder' );
 		}
-		if ( wp_attachment_is_image( $post ) && '' === trim( (string) get_post_meta( $post->ID, '_wp_attachment_image_alt', true ) ) ) {
+		if ( Alt_Queue::is_missing( (int) $post->ID ) ) {
 			$todo[] = esc_html__( 'Add alternative text', 'mlab-media-folder' );
 		}
 

@@ -233,7 +233,7 @@ final class Folders {
 	 * "duplicate" and "missing" views list the entries the library hides, so
 	 * they count those entries.
 	 *
-	 * @return array{all:int, entries:int, recent:int, unfiled:int, noalt:int, unattached:int, duplicate:int, missing:int}
+	 * @return array{all:int, entries:int, recent:int, unfiled:int, noalt:int, unattached:int, large:int, duplicate:int, missing:int}
 	 */
 	public static function totals() {
 		global $wpdb;
@@ -252,8 +252,7 @@ final class Folders {
 			SELECT 1 FROM {$wpdb->term_relationships} tr
 			INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id
 			WHERE tr.object_id = p.ID AND tt.taxonomy = '" . Taxonomy::NAME . "' )";
-		$alt_join  = "LEFT JOIN {$wpdb->postmeta} a ON a.post_id = p.ID AND a.meta_key = '_wp_attachment_image_alt'";
-		$no_alt    = "AND p.post_mime_type LIKE 'image/%' AND ( a.meta_id IS NULL OR a.meta_value = '' )";
+		$large     = "AND EXISTS ( SELECT 1 FROM {$wpdb->postmeta} s WHERE s.post_id = p.ID AND s.meta_key = '" . Content_Audit::SIZE_META . "' AND CAST( s.meta_value AS UNSIGNED ) >= " . Large_Files::limit() . ' )';
 
 		$health              = Health::scan();
 		$health['duplicate'] = array_values( array_filter( $health['duplicate'], static fn( int $id ): bool => Folder_Permissions::can_access_attachment( $id ) ) );
@@ -264,7 +263,8 @@ final class Folders {
 			'entries'    => $entries,
 			'recent'     => self::count_recent(),
 			'unfiled'    => self::count_visible( '', $in_folder ),
-			'noalt'      => self::count_visible( $alt_join, $no_alt ),
+			'noalt'      => self::count_visible( '', Alt_Queue::missing_sql() ),
+			'large'      => self::count_visible( '', $large ),
 			'unattached' => self::count_visible( '', 'AND p.post_parent = 0' ),
 			'duplicate'  => count( $health['duplicate'] ),
 			'missing'    => count( $health['missing'] ),

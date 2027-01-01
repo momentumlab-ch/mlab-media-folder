@@ -89,6 +89,8 @@ delete_post_meta_by_key( '_mlab_media_folder_file_size' );
 delete_post_meta_by_key( '_mlab_media_folder_usage_seen' );
 delete_post_meta_by_key( '_mlab_media_folder_ai_error' );
 delete_post_meta_by_key( '_mlab_media_folder_ai_processed' );
+delete_post_meta_by_key( '_mlab_mf_decorative' );
+delete_post_meta_by_key( '_mlab_mf_replace_state' );
 
 wp_clear_scheduled_hook( 'mlab_media_folder_audit_batch' );
 wp_clear_scheduled_hook( 'mlab_media_folder_content_audit_batch' );

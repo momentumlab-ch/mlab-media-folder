@@ -115,7 +115,7 @@ final class Automation_Queue {
 				continue;
 			}
 
-			$write_alt = '' === trim( (string) get_post_meta( $attachment_id, '_wp_attachment_image_alt', true ) );
+			$write_alt = Alt_Queue::is_missing( $attachment_id );
 			$result    = AI::apply( $attachment_id, $suggestion, $write_alt, true, false );
 			if ( is_wp_error( $result ) ) {
 				++$state['failed'];

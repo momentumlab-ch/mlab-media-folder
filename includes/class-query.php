@@ -65,9 +65,14 @@ final class Query {
 	const MISSING = 'missing';
 
 	/**
+	 * Value for heavy files, largest first.
+	 */
+	const LARGE = 'large';
+
+	/**
 	 * Views that list files needing attention instead of a folder.
 	 */
-	const TASKS = array( self::RECENT, self::UNFILED, self::NO_ALT, self::UNATTACHED, self::DUPLICATE, self::MISSING );
+	const TASKS = array( self::RECENT, self::UNFILED, self::NO_ALT, self::UNATTACHED, self::LARGE, self::DUPLICATE, self::MISSING );
 
 	/**
 	 * Registers hooks.
@@ -200,22 +205,15 @@ final class Query {
 			return $args;
 		}
 
+		if ( self::LARGE === $folder ) {
+			return Large_Files::apply( $args );
+		}
+
 		if ( self::NO_ALT === $folder ) {
 			if ( empty( $args['post_mime_type'] ) ) {
 				$args['post_mime_type'] = 'image';
 			}
-			$missing  = array(
-				'relation' => 'OR',
-				array(
-					'key'     => '_wp_attachment_image_alt',
-					'compare' => 'NOT EXISTS',
-				),
-				array(
-					'key'     => '_wp_attachment_image_alt',
-					'value'   => '',
-					'compare' => '=',
-				),
-			);
+			$missing  = Alt_Queue::meta_query();
 			$existing = $args['meta_query'] ?? array();
 			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
 			$args['meta_query'] = $existing
@@ -305,6 +303,11 @@ final class Query {
 			$folder,
 			true
 		);
+		// A click on a column header wins over the order of the view.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only check.
+		if ( isset( $args['orderby'] ) && empty( $_GET['orderby'] ) ) {
+			$query->set( 'orderby', $args['orderby'] );
+		}
 		foreach ( array( 'tax_query', 'meta_query', 'post_mime_type', 'post_parent', 'post__in', 'post__not_in', 'date_query', 'author', Access_Guard::QUERY_VAR ) as $key ) {
 			if ( isset( $args[ $key ] ) && $args[ $key ] !== $query->get( $key ) ) {
 				$query->set( $key, $args[ $key ] );

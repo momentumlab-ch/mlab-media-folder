@@ -34,9 +34,10 @@
 	TASKS.noalt = { total: 'noalt', label: 'noAlt', icon: 'dashicons-universal-access-alt', next: 'nextNoAlt', found: 'foundNoAlt', todo: 'doNoAlt' };
 	TASKS.unused = { total: 'unused', label: 'unused', icon: 'dashicons-hidden', next: 'nextUnused', found: 'foundUnused', todo: 'doUnused' };
 	TASKS.unattached = { total: 'unattached', label: 'unattached', icon: 'dashicons-admin-page', next: 'nextUnattached', found: 'foundUnattached', todo: 'doUnattached' };
+	TASKS.large = { total: 'large', label: 'large', icon: 'dashicons-chart-bar', next: 'nextLarge', found: 'foundLarge', todo: 'doLarge' };
 	TASKS.duplicate = { total: 'duplicate', label: 'duplicate', icon: 'dashicons-images-alt2', next: 'nextDuplicate', found: 'foundDuplicate', todo: 'doDuplicate' };
 	TASKS.missing = { total: 'missing', label: 'missing', icon: 'dashicons-warning', next: 'nextMissing', found: 'foundMissing', todo: 'doMissing' };
-	var TASK_ORDER = [ 'recent', data.unfiled, 'noalt', 'unattached', 'duplicate', 'missing' ];
+	var TASK_ORDER = [ 'recent', data.unfiled, 'noalt', 'unattached', 'large', 'duplicate', 'missing' ];
 
 	var state = {
 		folders: data.folders || [],
@@ -264,6 +265,14 @@
 	 * @param {string} value   Folder value.
 	 */
 	function setLibraryFolder( library, value ) {
+		if ( 'large' === value ) {
+			// "post__in" keeps the order of the server: largest first.
+			library.props.set( { orderby: 'post__in', order: 'DESC' }, { silent: true } );
+			library.comparator = false;
+		} else if ( 'post__in' === library.props.get( 'orderby' ) ) {
+			library.props.set( { orderby: 'date', order: 'DESC' }, { silent: true } );
+			library.comparator = wp.media.model.Attachments.comparator;
+		}
 		if ( value ) {
 			library.props.set( PARAM, value );
 		} else {
@@ -832,6 +841,9 @@
 			);
 		} else {
 			$text.append( $( '<p></p>' ).text( i18n.taskEmpty ) );
+		}
+		if ( 'noalt' === state.current && count && window.mlabMediaFolderAlt ) {
+			$text = $text.add( $( '<button type="button" class="button button-primary" data-describe></button>' ).text( i18n.describe ) );
 		}
 		$banner.append(
 			$text,
@@ -1714,6 +1726,17 @@
 			$wrap.prepend( $banner );
 		}
 		$banner.on( 'click', '[data-open-task]', openTask );
+		$banner.on( 'click', '[data-describe]', function () {
+			window.mlabMediaFolderAlt( taskCount( 'noalt' ) );
+		} );
+		$( document ).on( 'mlab-media-folder-changed', function () {
+			if ( 'list' === data.mode ) {
+				window.location.reload();
+				return;
+			}
+			refreshGrid();
+			reload();
+		} );
 		renderBanner();
 		bindSidebar();
 		bindPanel();

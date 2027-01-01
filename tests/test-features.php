@@ -33,13 +33,13 @@ if ( ! Features::available( 'folders' ) || ! Features::available( 'global_search
 	fwrite( STDERR, "Free feature gate failed.\n" );
 	exit( 1 );
 }
-if ( Features::available( 'ai_metadata' ) || Features::available( 'folder_permissions' ) ) {
+if ( Features::available( 'ai_metadata' ) || Features::available( 'folder_permissions' ) || Features::available( 'file_replace' ) ) {
 	fwrite( STDERR, "Pro feature leaked into Free tier.\n" );
 	exit( 1 );
 }
 
 $GLOBALS['mlab_test_pro'] = true;
-if ( ! Features::available( 'ai_metadata' ) || ! Features::available( 'folder_permissions' ) || ! Features::is_pro() ) {
+if ( ! Features::available( 'ai_metadata' ) || ! Features::available( 'folder_permissions' ) || ! Features::available( 'file_replace' ) || ! Features::is_pro() ) {
 	fwrite( STDERR, "Pro feature gate failed.\n" );
 	exit( 1 );
 }
