@@ -81,6 +81,8 @@ final class Features {
 			'inspector',
 			'alt_queue',
 			'large_files',
+			'duplicate_upload',
+			'structure_import',
 			'media_health',
 			'migration',
 			'mobile_workspace',
@@ -95,6 +97,7 @@ final class Features {
 			'advanced_automation',
 			'advanced_folder_style',
 			'file_replace',
+			'media_rights',
 		);
 
 		$available = in_array( $feature, $free, true )
@@ -123,6 +126,8 @@ final class Features {
 			'inspector'             => 'free',
 			'alt_queue'             => 'free',
 			'large_files'           => 'free',
+			'duplicate_upload'      => 'free',
+			'structure_import'      => 'free',
 			'media_health'          => 'free',
 			'migration'             => 'free',
 			'mobile_workspace'      => 'free',
@@ -135,6 +140,7 @@ final class Features {
 			'advanced_automation'   => 'pro',
 			'advanced_folder_style' => 'pro',
 			'file_replace'          => 'pro',
+			'media_rights'          => 'pro',
 		);
 
 		$out = array();

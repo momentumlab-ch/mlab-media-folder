@@ -70,9 +70,14 @@ final class Query {
 	const LARGE = 'large';
 
 	/**
+	 * Value for files whose permission of use runs out.
+	 */
+	const EXPIRING = 'expiring';
+
+	/**
 	 * Views that list files needing attention instead of a folder.
 	 */
-	const TASKS = array( self::RECENT, self::UNFILED, self::NO_ALT, self::UNATTACHED, self::LARGE, self::DUPLICATE, self::MISSING );
+	const TASKS = array( self::RECENT, self::UNFILED, self::NO_ALT, self::UNATTACHED, self::LARGE, self::EXPIRING, self::DUPLICATE, self::MISSING );
 
 	/**
 	 * Registers hooks.
@@ -95,7 +100,7 @@ final class Query {
 		}
 		$raw = sanitize_key( (string) $raw );
 		if ( in_array( $raw, self::TASKS, true ) ) {
-			return $raw;
+			return self::EXPIRING === $raw && ! Features::available( 'media_rights' ) ? '' : $raw;
 		}
 		if ( str_starts_with( $raw, 'view-' ) && Dynamic_Views::get( substr( $raw, 5 ) ) ) {
 			return $raw;
@@ -203,6 +208,10 @@ final class Query {
 			$ids              = Health::scan()[ self::DUPLICATE === $folder ? 'duplicate' : 'missing' ];
 			$args['post__in'] = $ids ? $ids : array( 0 );
 			return $args;
+		}
+
+		if ( self::EXPIRING === $folder ) {
+			return Media_Rights::apply( $args );
 		}
 
 		if ( self::LARGE === $folder ) {

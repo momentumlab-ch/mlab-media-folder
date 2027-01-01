@@ -110,6 +110,7 @@ final class Admin {
 			'dynamicViews' => Dynamic_Views::all(),
 			'usageAudit'   => Usage_Audit::status(),
 			'totals'       => Folders::totals(),
+			'duplicates'   => Duplicate_Upload::pending(),
 			'i18n'         => array(
 				'title'           => __( 'Folders', 'mlab-media-folder' ),
 				'all'             => __( 'All files', 'mlab-media-folder' ),
@@ -158,6 +159,24 @@ final class Admin {
 				'doLarge'         => Features::available( 'file_replace' )
 					? __( 'Click a file and choose "Replace file" to upload a smaller version. The address stays the same.', 'mlab-media-folder' )
 					: __( 'Delete files you no longer need, or upload a smaller version and use it instead.', 'mlab-media-folder' ),
+				'expiring'        => __( 'Rights expire', 'mlab-media-folder' ),
+				/* translators: %d: number of files. */
+				'nextExpiring'    => __( 'Check the image rights of %d files.', 'mlab-media-folder' ),
+				/* translators: %d: number of days. */
+				'foundExpiring'   => sprintf( __( 'Files that may only be used for another %d days or whose permission has expired.', 'mlab-media-folder' ), Media_Rights::notice_days() ),
+				'doExpiring'      => __( 'Extend the permission and enter the new date, or replace the picture on your website.', 'mlab-media-folder' ),
+				'rights'          => __( 'Image rights', 'mlab-media-folder' ),
+				/* translators: %d: number of files. */
+				'rightsSaved'     => __( 'Image rights saved for %d file(s).', 'mlab-media-folder' ),
+				'dupTitle'        => __( 'Already in the library', 'mlab-media-folder' ),
+				/* translators: 1: new file, 2: existing file, 3: folder. */
+				'dupRow'          => __( '"%1$s" has the same content as "%2$s" (%3$s).', 'mlab-media-folder' ),
+				'dupShow'         => __( 'Show existing', 'mlab-media-folder' ),
+				'dupDelete'       => __( 'Delete new upload', 'mlab-media-folder' ),
+				/* translators: %s: file name. */
+				'dupConfirm'      => __( 'Permanently delete the new upload "%s"? The existing file stays.', 'mlab-media-folder' ),
+				'dupKeep'         => __( 'Keep both', 'mlab-media-folder' ),
+				'dupKeepAll'      => __( 'Keep all', 'mlab-media-folder' ),
 				'describe'        => __( 'Describe images one by one', 'mlab-media-folder' ),
 				'unattached'      => __( 'Not in a page', 'mlab-media-folder' ),
 				/* translators: 1: number of images shown, 2: number of entries in the library. */
@@ -241,9 +260,10 @@ final class Admin {
 		if ( 'upload.php' !== $hook_suffix || ! current_user_can( Plugin::use_capability() ) ) {
 			return;
 		}
-		$data         = $this->script_data();
-		$mode         = get_user_option( 'media_library_mode', get_current_user_id() );
-		$data['mode'] = 'list' === $mode ? 'list' : 'grid';
+		$data            = $this->script_data();
+		$mode            = get_user_option( 'media_library_mode', get_current_user_id() );
+		$data['mode']    = 'list' === $mode ? 'list' : 'grid';
+		$data['itemUrl'] = admin_url( 'upload.php?mode=grid&item=' );
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only view switch.
 		if ( isset( $_GET['mode'] ) && in_array( $_GET['mode'], array( 'grid', 'list' ), true ) ) {
 			$data['mode'] = sanitize_key( $_GET['mode'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -256,6 +276,30 @@ final class Admin {
 		wp_localize_script( 'mlab-media-folder-library', 'mlabMediaFolderLibrary', $data );
 
 		wp_enqueue_script( 'mlab-media-folder-workspace', MLAB_MEDIA_FOLDER_URL . 'assets/js/workspace.js', array( 'jquery', 'wp-api-fetch', 'mlab-media-folder-library' ), $this->asset_version( 'assets/js/workspace.js' ), true );
+		if ( Features::available( 'media_rights' ) ) {
+			wp_enqueue_script( 'mlab-media-folder-rights', MLAB_MEDIA_FOLDER_URL . 'assets/js/rights.js', array( 'jquery', 'wp-api-fetch' ), $this->asset_version( 'assets/js/rights.js' ), true );
+			wp_localize_script(
+				'mlab-media-folder-rights',
+				'mlabMediaFolderRightsData',
+				array(
+					'restPath' => '/' . Rest_Controller::NAMESPACE,
+					'i18n'     => array(
+						'title'          => __( 'Image rights', 'mlab-media-folder' ),
+						/* translators: %d: number of files. */
+						'many'           => __( 'Applies to %d files. Empty fields stay unchanged.', 'mlab-media-folder' ),
+						'credit'         => __( 'Source or photographer', 'mlab-media-folder' ),
+						'creditExample'  => __( 'e.g. Photo: Anna Muster', 'mlab-media-folder' ),
+						'license'        => __( 'Licence', 'mlab-media-folder' ),
+						'licenseExample' => __( 'e.g. stock licence no. 1234 or a link', 'mlab-media-folder' ),
+						'expires'        => __( 'Usable until', 'mlab-media-folder' ),
+						'expiresHint'    => __( 'Leave empty if there is no time limit. Nothing is deleted automatically.', 'mlab-media-folder' ),
+						'save'           => __( 'Save', 'mlab-media-folder' ),
+						'cancel'         => __( 'Cancel', 'mlab-media-folder' ),
+						'error'          => __( 'That did not work. Please try again.', 'mlab-media-folder' ),
+					),
+				)
+			);
+		}
 		wp_enqueue_script( 'mlab-media-folder-alt-queue', MLAB_MEDIA_FOLDER_URL . 'assets/js/alt-queue.js', array( 'jquery', 'wp-api-fetch' ), $this->asset_version( 'assets/js/alt-queue.js' ), true );
 		wp_localize_script(
 			'mlab-media-folder-alt-queue',
@@ -326,6 +370,12 @@ final class Admin {
 					'duplicate'   => __( 'Duplicate', 'mlab-media-folder' ),
 					'missing'     => __( 'File missing', 'mlab-media-folder' ),
 					'noAlt'       => __( 'No alt text', 'mlab-media-folder' ),
+					'rights'      => __( 'Image rights', 'mlab-media-folder' ),
+					'rightsEdit'  => __( 'Edit image rights', 'mlab-media-folder' ),
+					/* translators: %s: date. */
+					'usableUntil' => __( 'usable until %s', 'mlab-media-folder' ),
+					'expired'     => __( 'Rights expired', 'mlab-media-folder' ),
+					'expiresSoon' => __( 'Rights expire soon', 'mlab-media-folder' ),
 					'decorative'  => __( 'Decoration, needs no text', 'mlab-media-folder' ),
 					'replace'     => __( 'Replace file', 'mlab-media-folder' ),
 					'replaceInfo' => __( 'The address stays the same, so every page shows the new file. The old file is deleted and cannot be restored.', 'mlab-media-folder' ),

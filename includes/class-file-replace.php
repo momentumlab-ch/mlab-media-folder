@@ -495,6 +495,7 @@ final class File_Replace {
 	private static function finish( int $id ): void {
 		delete_post_meta( $id, Content_Audit::HASH_META );
 		delete_post_meta( $id, Content_Audit::SIG_META );
+		update_post_meta( $id, Duplicate_Upload::SOURCE_META, (string) hash_file( 'sha256', self::target( $id ) ) );
 		wp_update_post( array( 'ID' => $id ) );
 		clean_attachment_cache( $id );
 		Content_Audit::restart_scan();

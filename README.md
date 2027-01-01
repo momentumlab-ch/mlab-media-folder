@@ -6,7 +6,7 @@ Ordner für die WordPress-Mediathek: Ordnerbaum, Drag & Drop, Upload direkt in d
 
 | | |
 |---|---|
-| Aktuelle Version | 3.2.0 |
+| Aktuelle Version | 3.3.0 |
 | WordPress | ab 6.5, getestet bis 7.1.3 |
 | PHP | ab 8.0 |
 | Lizenz | GPL-2.0-or-later |
@@ -39,6 +39,12 @@ MomentumLab Core entsperrt Pro über den License-Server-Entitlement-Slug `mlab-m
 **Grosse Dateien.** Dateien ab 1 MB, die grösste zuerst.
 
 **Datei ersetzen (Pro).** Die neue Datei übernimmt die Adresse der alten, auch in allen Bildgrössen. Der Dateityp muss gleich bleiben. Scheitert ein Schritt, sind die alten Dateien wieder da.
+
+**Bildrechte (Pro).** Quelle, Lizenz und «Nutzbar bis» pro Datei, auch für mehrere Dateien auf einmal. «Rechte laufen ab» zeigt Dateien 30 Tage vor dem Datum. Gelöscht oder ausgeblendet wird nichts.
+
+**Doppelter Upload.** Ist eine hochgeladene Datei schon in der Mediathek, erscheint dort ein Hinweis mit der Wahl, welche bleibt. Der Upload wird nie blockiert.
+
+**Ordnerstruktur anlegen.** In den Einstellungen aus einer eingerückten Liste oder aus der Exportdatei einer anderen Website. Bestehende Ordner werden weiterverwendet.
 
 **Workflow «Zu erledigen».** Die Leiste führt durch sortieren, beschreiben und prüfen. «Nächster Schritt» zeigt die erste offene Aufgabe. «Doppelt» erkennt sowohl mehrere Einträge mit derselben physischen Datei als auch Kopien mit identischem SHA-256-Inhalt. «Datei fehlt» basiert nach dem ersten Hintergrundlauf auf einer vollständigen Prüfung der Mediathek. Die normale Mediathek blendet nur zusätzliche Einträge aus, die wirklich dieselbe physische Datei teilen; eigenständige Dateien mit identischem Inhalt bleiben sichtbar, bis sie bewusst bereinigt werden. Gemeinsame Dateien sind beim Löschen eines Attachment-Eintrags geschützt.
 
@@ -130,6 +136,8 @@ uninstall.php              Aufräumen beim Löschen
 | Filter `mlab_media_folder_manage_capability` | `upload_files` | Wer Ordner anlegt und eigene Ordner umbenennt, verschiebt und löscht |
 | Filter `mlab_media_folder_manage_others_capability` | `edit_others_posts` | Wer auch Ordner anderer Personen ändert |
 | Filter `mlab_media_folder_large_file_bytes` | 1 MB | Ab welcher Grösse eine Datei unter «Grosse Dateien» steht |
+| Filter `mlab_media_folder_rights_notice_days` | 30 | Wie viele Tage vorher ablaufende Bildrechte erscheinen |
+| Filter `mlab_media_folder_duplicate_upload_max_bytes` | 200 MB | Bis zu welcher Grösse Uploads verglichen werden, 0 schaltet den Vergleich aus |
 | Action `mlab_media_folder_file_replaced` | – | Nach dem Ersetzen einer Datei, zum Beispiel zum Leeren eines Caches |
 | Filter `mlab_media_folder_audit_capability` | `manage_options` | Wer vollständige Media-Health-Audits manuell neu starten darf |
 | Filter `mlab_media_folder_update_repository` | `momentumlab-ch/mlab-media-folder` | GitHub-Repo für die Standalone-Update-Prüfung |

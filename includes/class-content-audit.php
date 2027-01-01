@@ -190,6 +190,13 @@ final class Content_Audit {
 				continue;
 			}
 
+			$meta = wp_get_attachment_metadata( (int) $row->ID, true );
+			if ( is_array( $meta ) && ! empty( $meta['original_image'] ) && ! metadata_exists( 'post', (int) $row->ID, Duplicate_Upload::SOURCE_META ) ) {
+				// A new upload of the same large picture only matches the unscaled original.
+				$original = path_join( dirname( $path ), wp_basename( (string) $meta['original_image'] ) );
+				update_post_meta( (int) $row->ID, Duplicate_Upload::SOURCE_META, is_readable( $original ) ? (string) hash_file( 'sha256', $original ) : '' );
+			}
+
 			$size  = filesize( $path );
 			$mtime = filemtime( $path );
 			if ( false === $size || false === $mtime ) {

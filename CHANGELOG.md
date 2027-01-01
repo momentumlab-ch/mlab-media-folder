@@ -1,5 +1,16 @@
 # Changelog
 
+## [3.3.0] - 2027-01-01
+
+### Added
+- Pro: image rights. Source, licence and "usable until" per file, for one file in the Inspector or for a selection. Smart View "Rights expire" lists files from 30 days before the date, earliest first. Nothing is hidden or deleted. Filter `mlab_media_folder_rights_notice_days` changes the lead time.
+- Notice when an uploaded file is already in the library, with "Show existing", "Delete new upload" and "Keep both". Uploads are never blocked, and files the user may not see are not mentioned. Filter `mlab_media_folder_duplicate_upload_max_bytes` limits the file size (default 200 MB, 0 turns it off).
+- Create a folder structure from an indented list or from an export file (up to 500 folders). Existing folders are reused, so an import can be repeated. Restrictions that cannot be taken over are listed.
+
+### Changed
+- The folder export notes whether a folder was restricted.
+- The background audit also compares large pictures by their unscaled original.
+
 ## [3.2.0] - 2027-01-01
 
 ### Added

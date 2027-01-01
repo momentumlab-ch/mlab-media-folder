@@ -119,3 +119,4 @@
 .mlab-mf-migration-status strong{display:block;margin-bottom:4px}
 .mlab-mf-migration-status p{margin:0;color:var(--mlab-muted)}
 .mlab-mf-migration-status.has-error{border-color:#d92d20;background:#fff5f5}
+#mlab-mf-structure .mlab-mf-field{align-content:start}

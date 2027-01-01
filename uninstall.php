@@ -90,6 +90,11 @@ delete_post_meta_by_key( '_mlab_media_folder_usage_seen' );
 delete_post_meta_by_key( '_mlab_media_folder_ai_error' );
 delete_post_meta_by_key( '_mlab_media_folder_ai_processed' );
 delete_post_meta_by_key( '_mlab_mf_decorative' );
+delete_post_meta_by_key( '_mlab_mf_source_sha256' );
+delete_post_meta_by_key( '_mlab_mf_credit' );
+delete_post_meta_by_key( '_mlab_mf_license' );
+delete_post_meta_by_key( '_mlab_mf_expires' );
+delete_post_meta_by_key( '_mlab_mf_duplicate_of' );
 delete_post_meta_by_key( '_mlab_mf_replace_state' );
 
 wp_clear_scheduled_hook( 'mlab_media_folder_audit_batch' );
