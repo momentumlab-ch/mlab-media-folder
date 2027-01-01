@@ -312,16 +312,17 @@ final class Rest_Controller {
 			}
 		}
 
-		$like = '%' . $wpdb->esc_like( $query ) . '%';
+		$like   = '%' . $wpdb->esc_like( $query ) . '%';
+		$access = Folders::access_sql();
 
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery -- Bounded cross-field media search for the admin workspace.
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Bounded cross-field media search for the admin workspace.
 		$ids = $wpdb->get_col(
 			$wpdb->prepare(
 				"SELECT DISTINCT p.ID
 				FROM {$wpdb->posts} p
 				LEFT JOIN {$wpdb->postmeta} f ON f.post_id = p.ID AND f.meta_key = '_wp_attached_file'
 				LEFT JOIN {$wpdb->postmeta} a ON a.post_id = p.ID AND a.meta_key = '_wp_attachment_image_alt'
-				WHERE p.post_type = 'attachment' AND p.post_status <> 'trash'
+				WHERE p.post_type = 'attachment' AND p.post_status <> 'trash' {$access}
 				AND (p.post_title LIKE %s OR p.post_excerpt LIKE %s OR f.meta_value LIKE %s OR a.meta_value LIKE %s)
 				ORDER BY p.post_date DESC
 				LIMIT 20",
@@ -331,7 +332,7 @@ final class Rest_Controller {
 				$like
 			)
 		);
-		// phpcs:enable WordPress.DB.DirectDatabaseQuery
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 		$media = array();
 		foreach ( array_map( 'intval', (array) $ids ) as $id ) {

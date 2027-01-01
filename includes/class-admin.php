@@ -127,6 +127,8 @@ final class Admin {
 				'namePlaceholder' => __( 'Folder name', 'mlab-media-folder' ),
 				/* translators: %s: folder name. */
 				'confirmDelete'   => __( 'Delete the folder "%s"? Its files and subfolders move up one level. No files are deleted.', 'mlab-media-folder' ),
+				'confirmMoveOut'  => __( 'Access to the current parent folder is restricted. After moving, others can see the files of this folder in the media library. Move anyway?', 'mlab-media-folder' ),
+				'confirmUnlock'   => __( 'Access to this folder is restricted. Afterwards everyone who can access the level above sees its files in the media library.', 'mlab-media-folder' ),
 				'dropHint'        => __( 'Drag files onto a folder to move them.', 'mlab-media-folder' ),
 				'error'           => __( 'That did not work. Check your connection and try again.', 'mlab-media-folder' ),
 				'toggle'          => __( 'Show or hide subfolders', 'mlab-media-folder' ),
@@ -429,6 +431,7 @@ final class Admin {
 					)
 				)
 			);
+			$other_ids = array_filter( $other_ids, static fn( $id ): bool => Folder_Permissions::can_access_attachment( (int) $id ) );
 			$others    = array_filter( array_map( 'get_post', $other_ids ) );
 			if ( $others ) {
 				$rows[] = esc_html__( 'Same file or content as', 'mlab-media-folder' ) . ': ' . implode( ', ', array_map( array( $this, 'attachment_link' ), $others ) );

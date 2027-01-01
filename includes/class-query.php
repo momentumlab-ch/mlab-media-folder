@@ -133,17 +133,7 @@ final class Query {
 	 * @return array
 	 */
 	public static function apply( array $args, $folder, $clean = false ) {
-		$blocked_folders = Folder_Permissions::inaccessible_ids();
-		if ( $blocked_folders ) {
-			$access_clause     = array(
-				'taxonomy'         => Taxonomy::NAME,
-				'field'            => 'term_id',
-				'terms'            => $blocked_folders,
-				'operator'         => 'NOT IN',
-				'include_children' => false,
-			);
-			$args['tax_query'] = self::merge( $args['tax_query'] ?? array(), $access_clause ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
-		}
+		$args = Access_Guard::restrict( $args );
 		if ( $clean && self::DUPLICATE !== $folder && self::MISSING !== $folder && 'trash' !== ( $args['post_status'] ?? '' ) ) {
 			$hidden = Health::hidden_ids();
 			if ( $hidden ) {
@@ -252,8 +242,12 @@ final class Query {
 	 * @param array $clause    Clause to add.
 	 * @return array
 	 */
-	private static function merge( $tax_query, array $clause ) {
-		$tax_query   = is_array( $tax_query ) ? $tax_query : array();
+	public static function merge( $tax_query, array $clause ) {
+		$tax_query = is_array( $tax_query ) ? $tax_query : array();
+		if ( 'OR' === strtoupper( (string) ( $tax_query['relation'] ?? '' ) ) ) {
+			// Inside an OR group the new clause would be optional.
+			$tax_query = array( $tax_query );
+		}
 		$tax_query[] = $clause;
 		if ( count( $tax_query ) > 1 && ! isset( $tax_query['relation'] ) ) {
 			$tax_query['relation'] = 'AND';
@@ -305,11 +299,13 @@ final class Query {
 				'post__in'       => $query->get( 'post__in' ),
 				'post__not_in'   => $query->get( 'post__not_in' ),
 				'post_status'    => $query->get( 'post_status' ),
+				'date_query'     => $query->get( 'date_query' ),
+				'author'         => $query->get( 'author' ),
 			),
 			$folder,
 			true
 		);
-		foreach ( array( 'tax_query', 'meta_query', 'post_mime_type', 'post_parent', 'post__in', 'post__not_in' ) as $key ) {
+		foreach ( array( 'tax_query', 'meta_query', 'post_mime_type', 'post_parent', 'post__in', 'post__not_in', 'date_query', 'author', Access_Guard::QUERY_VAR ) as $key ) {
 			if ( isset( $args[ $key ] ) && $args[ $key ] !== $query->get( $key ) ) {
 				$query->set( $key, $args[ $key ] );
 			}

@@ -54,9 +54,11 @@ final class Plugin {
 		( new Usage_Audit() )->hooks();
 		( new Migration_Job() )->hooks();
 		( new Query() )->hooks();
+		( new Access_Guard() )->hooks();
 		( new Updater() )->hooks();
 		( new Image_Optimization() )->hooks();
 		( new Bulk_Optimize() )->hooks();
+		( new Size_Rebuild() )->hooks();
 		( new Upload_Naming() )->hooks();
 		( new Automation_Queue() )->hooks();
 
@@ -171,5 +173,19 @@ final class Plugin {
 		 * @param string $capability Default 'upload_files'.
 		 */
 		return (string) apply_filters( 'mlab_media_folder_manage_capability', 'upload_files' );
+	}
+
+	/**
+	 * Capability needed to rename, move and delete folders of other users.
+	 *
+	 * @return string
+	 */
+	public static function manage_others_capability() {
+		/**
+		 * Filters the capability required to change folders created by others.
+		 *
+		 * @param string $capability Default 'edit_others_posts'.
+		 */
+		return (string) apply_filters( 'mlab_media_folder_manage_others_capability', 'edit_others_posts' );
 	}
 }

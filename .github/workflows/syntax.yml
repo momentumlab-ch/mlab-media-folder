@@ -72,6 +72,9 @@ jobs:
           grep -qx 'mlab-media-folder/includes/class-ai.php' archive-files.txt
           grep -qx 'mlab-media-folder/includes/class-image-optimization.php' archive-files.txt
           grep -qx 'mlab-media-folder/includes/class-folder-permissions.php' archive-files.txt
+          grep -qx 'mlab-media-folder/includes/class-access-guard.php' archive-files.txt
+          grep -qx 'mlab-media-folder/includes/class-image-metadata.php' archive-files.txt
+          grep -qx 'mlab-media-folder/includes/class-size-rebuild.php' archive-files.txt
           grep -qx 'mlab-media-folder/includes/class-dynamic-views.php' archive-files.txt
           grep -qx 'mlab-media-folder/includes/class-migration.php' archive-files.txt
           grep -qx 'mlab-media-folder/includes/class-migration-job.php' archive-files.txt

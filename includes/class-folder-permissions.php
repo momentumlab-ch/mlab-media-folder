@@ -17,6 +17,7 @@ final class Folder_Permissions {
 	const ROLES_META        = '_mlab_mf_allowed_roles';
 	const USERS_META        = '_mlab_mf_allowed_users';
 	const COLOR_META        = '_mlab_mf_color';
+	const CREATOR_META      = '_mlab_mf_creator';
 	const CONFIGURED_OPTION = 'mlab_media_folder_permissions_configured';
 
 	/**
@@ -43,37 +44,87 @@ final class Folder_Permissions {
 		}
 
 		$user_id = 0 < $user_id ? $user_id : get_current_user_id();
-		$user    = get_userdata( $user_id );
-		if ( ! $user ) {
-			return false;
-		}
-		if ( user_can( $user, 'manage_options' ) ) {
+		$user    = 0 < $user_id ? get_userdata( $user_id ) : false;
+		if ( $user && user_can( $user, 'manage_options' ) ) {
 			return true;
 		}
 
-		$id    = $folder_id;
-		$guard = 0;
-		while ( 0 < $id && 30 > $guard ) {
-			++$guard;
-			$roles = array_values( array_filter( array_map( 'sanitize_key', (array) get_term_meta( $id, self::ROLES_META, true ) ) ) );
-			$users = array_values( array_filter( array_map( 'absint', (array) get_term_meta( $id, self::USERS_META, true ) ) ) );
+		$chain = self::restricted_chain( $folder_id );
+		if ( null === $chain ) {
+			return false;
+		}
+		// Visitors pass as long as no level of the chain is restricted.
+		foreach ( $chain as $rules ) {
+			$allowed = $user && ( in_array( $user_id, $rules['users'], true ) || array_intersect( $rules['roles'], (array) $user->roles ) );
+			if ( ! $allowed ) {
+				return false;
+			}
+		}
+		return true;
+	}
 
+	/**
+	 * Restricted folders from a folder up to the top level.
+	 *
+	 * @param int $folder_id Folder ID, 0 for the top level.
+	 * @return array<int,array{roles:string[],users:int[]}>|null Rules by folder ID; null when the tree is damaged.
+	 */
+	public static function restricted_chain( int $folder_id ): ?array {
+		$chain = array();
+		$seen  = array();
+		while ( 0 < $folder_id ) {
+			if ( isset( $seen[ $folder_id ] ) ) {
+				return null;
+			}
+			$seen[ $folder_id ] = true;
+
+			$roles = array_values( array_filter( array_map( 'sanitize_key', (array) get_term_meta( $folder_id, self::ROLES_META, true ) ) ) );
+			$users = array_values( array_filter( array_map( 'absint', (array) get_term_meta( $folder_id, self::USERS_META, true ) ) ) );
 			if ( $roles || $users ) {
-				$allowed_user = in_array( $user_id, $users, true );
-				$allowed_role = (bool) array_intersect( $roles, (array) $user->roles );
-				if ( ! $allowed_user && ! $allowed_role ) {
-					return false;
-				}
+				$chain[ $folder_id ] = array(
+					'roles' => $roles,
+					'users' => $users,
+				);
 			}
 
-			$term = get_term( $id, Taxonomy::NAME );
+			$term = get_term( $folder_id, Taxonomy::NAME );
 			if ( ! $term || is_wp_error( $term ) ) {
 				break;
 			}
-			$id = (int) $term->parent;
+			$folder_id = (int) $term->parent;
 		}
+		return $chain;
+	}
 
-		return true;
+	/**
+	 * Whether content loses a restriction when it moves between two folders.
+	 *
+	 * @param int $from Current folder, 0 for none.
+	 * @param int $to   New folder, 0 for none.
+	 */
+	public static function loosens( int $from, int $to ): bool {
+		if ( ! self::configured() ) {
+			return false;
+		}
+		$before = self::restricted_chain( $from );
+		$after  = self::restricted_chain( $to );
+		return null === $before || null === $after || array_diff_key( $before, $after );
+	}
+
+	/**
+	 * Whether the current user may rename, move or delete a folder.
+	 *
+	 * @param int $folder_id Folder ID.
+	 */
+	public static function can_change( int $folder_id ): bool {
+		if ( ! self::can_access( $folder_id ) ) {
+			return false;
+		}
+		if ( current_user_can( Plugin::manage_others_capability() ) || current_user_can( Plugin::settings_capability() ) ) {
+			return true;
+		}
+		$creator = absint( get_term_meta( $folder_id, self::CREATOR_META, true ) );
+		return 0 < $creator && get_current_user_id() === $creator;
 	}
 
 	/**
@@ -122,13 +173,22 @@ final class Folder_Permissions {
 	}
 
 	/**
-	 * Whether the current user can access an attachment through its folder.
+	 * Whether a user can access an attachment through its folder.
 	 *
 	 * @param int $attachment_id Attachment ID.
+	 * @param int $user_id       User ID, or 0 for the current user.
 	 */
-	public static function can_access_attachment( int $attachment_id ): bool {
-		$folder_id = Folders::of_attachment( $attachment_id );
-		return 0 === $folder_id || self::can_access( $folder_id );
+	public static function can_access_attachment( int $attachment_id, int $user_id = 0 ): bool {
+		if ( ! self::configured() ) {
+			return true;
+		}
+		// An imported file can be in several folders; each of them must be accessible.
+		foreach ( Folders::all_of_attachment( $attachment_id ) as $folder_id ) {
+			if ( ! self::can_access( $folder_id, $user_id ) ) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**

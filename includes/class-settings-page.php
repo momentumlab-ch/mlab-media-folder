@@ -180,7 +180,7 @@ final class Settings_Page {
 	 * Start the explicit Pro rebuild of existing image derivatives.
 	 */
 	public function bulk_optimize(): void {
-		if ( ! current_user_can( Plugin::settings_capability() ) || ! Features::is_pro() || ! Bulk_Optimize::ENABLED ) {
+		if ( ! current_user_can( Plugin::settings_capability() ) || ! Bulk_Optimize::available() ) {
 			wp_die( esc_html__( 'You are not allowed to run bulk image optimization.', 'mlab-media-folder' ), '', array( 'response' => 403 ) );
 		}
 		check_admin_referer( 'mlab_media_folder_bulk_optimize' );
@@ -382,7 +382,7 @@ final class Settings_Page {
 							</label>
 						</div>
 
-						<?php if ( $is_pro && Bulk_Optimize::ENABLED ) : ?>
+						<?php if ( Bulk_Optimize::available() ) : ?>
 							<div class="mlab-mf-bulk-state">
 								<div>
 									<strong><?php esc_html_e( 'Existing library', 'mlab-media-folder' ); ?></strong>
@@ -392,7 +392,7 @@ final class Settings_Page {
 							</div>
 						<?php endif; ?>
 
-						<div class="mlab-mf-safe"><span class="dashicons dashicons-shield"></span><div><strong><?php esc_html_e( 'Safe by default', 'mlab-media-folder' ); ?></strong><p><?php esc_html_e( 'Version 3.0 never replaces or deletes uploaded originals. Existing URLs remain valid; bulk rebuild leaves older derivatives in place.', 'mlab-media-folder' ); ?></p></div></div>
+						<div class="mlab-mf-safe"><span class="dashicons dashicons-shield"></span><div><strong><?php esc_html_e( 'Safe by default', 'mlab-media-folder' ); ?></strong><p><?php esc_html_e( 'Uploaded originals are never replaced or deleted. Existing URLs remain valid; the rebuild keeps older image sizes until the image is deleted.', 'mlab-media-folder' ); ?></p></div></div>
 					</section>
 
 					<section class="mlab-mf-card mlab-mf-card-wide">

@@ -311,6 +311,8 @@
 					parent: parseInt( folder.parent, 10 ) || 0,
 					count: parseInt( folder.count, 10 ) || 0,
 					color: folder.color ? String( folder.color ) : '',
+					change: false !== folder.change,
+					locked: !! folder.locked,
 				};
 			} );
 			state.totals = response.totals || state.totals;
@@ -400,7 +402,34 @@
 			} );
 	}
 
+	/**
+	 * IDs of the restricted folders from a folder up to the top level.
+	 *
+	 * @param {number} id Folder ID, 0 for the top level.
+	 * @return {number[]} Folder IDs.
+	 */
+	function lockedAbove( id ) {
+		var locked = [];
+		var folder = id ? findFolder( id ) : null;
+		for ( var guard = 0; folder && guard < state.folders.length; guard++ ) {
+			if ( folder.locked ) {
+				locked.push( folder.id );
+			}
+			folder = folder.parent ? findFolder( folder.parent ) : null;
+		}
+		return locked;
+	}
+
 	function moveFolder( id, parent ) {
+		var folder = findFolder( id );
+		var kept = lockedAbove( parent );
+		var unlocks = folder && lockedAbove( folder.parent ).some( function ( locked ) {
+			return kept.indexOf( locked ) === -1;
+		} );
+		// Others are refused by the server with an explanation.
+		if ( unlocks && data.canSettings && ! window.confirm( i18n.confirmMoveOut ) ) {
+			return Promise.resolve();
+		}
 		return api( '/folders/' + id, { method: 'PATCH', data: { parent: parent } } )
 			.then( function () {
 				if ( parent ) {
@@ -439,7 +468,9 @@
 		var $cancel = $( '<button type="button" class="button button-small"></button>' ).text( i18n.cancel );
 		var $ok = $( '<button type="button" class="button button-small mlab-media-folder-danger"></button>' ).text( i18n.deleteFolder );
 		var $box = $( '<div class="mlab-media-folder-confirm" role="alertdialog"></div>' )
-			.append( $( '<p></p>' ).text( sprintf( i18n.confirmDelete, folder.name ) ), $ok, $cancel );
+			.append( $( '<p></p>' ).text( sprintf( i18n.confirmDelete, folder.name ) ) )
+			.append( folder.locked ? $( '<p></p>' ).append( $( '<strong></strong>' ).text( i18n.confirmUnlock ) ) : '' )
+			.append( $ok, $cancel );
 		function close() {
 			$box.remove();
 			$row.find( '.mlab-media-folder-name' ).trigger( 'focus' );
@@ -641,23 +672,28 @@
 			}
 
 			if ( data.canManage ) {
-				$row.attr( 'draggable', 'true' ).attr( 'data-drag-folder', folder.id );
+				// Folders of other users can be used, but not renamed, moved or deleted.
+				var canChange = false !== folder.change;
+				if ( canChange ) {
+					$row.attr( 'draggable', 'true' ).attr( 'data-drag-folder', folder.id );
+				}
 				var $more = $( '<button type="button" class="mlab-media-folder-more" aria-haspopup="true" aria-expanded="false"></button>' )
 					.attr( 'aria-label', i18n.actions + ': ' + folder.name )
 					.append( '<span class="dashicons dashicons-ellipsis" aria-hidden="true"></span>' );
 				var $menu = $( '<div class="mlab-media-folder-menu" role="menu" hidden></div>' );
-				var items = [
-					[ i18n.newSubfolder, 'sub' ],
-					[ i18n.rename, 'rename' ],
-					[ i18n.moveFolder, 'move' ],
-				];
+				var items = [ [ i18n.newSubfolder, 'sub' ] ];
+				if ( canChange ) {
+					items.push( [ i18n.rename, 'rename' ], [ i18n.moveFolder, 'move' ] );
+				}
 				if ( data.features && data.features.advanced_folder_style && data.features.advanced_folder_style.available ) {
 					items.push( [ i18n.duplicateFolder, 'duplicate' ] );
 					if ( data.canSettings ) {
 						items.push( [ i18n.folderColor, 'color' ] );
 					}
 				}
-				items.push( [ i18n.delete, 'delete' ] );
+				if ( canChange ) {
+					items.push( [ i18n.delete, 'delete' ] );
+				}
 				items.forEach( function ( item ) {
 					$( '<button type="button" role="menuitem"></button>' ).text( item[ 0 ] ).attr( 'data-action', item[ 1 ] ).appendTo( $menu );
 				} );

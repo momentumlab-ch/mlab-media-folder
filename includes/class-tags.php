@@ -31,6 +31,13 @@ final class Tags {
 				'query_var'         => false,
 				'rewrite'           => false,
 				'show_admin_column' => false,
+				// Only the plugin's own functions change these terms; core screens and XML-RPC would skip the folder rules.
+				'capabilities'      => array(
+					'manage_terms' => 'do_not_allow',
+					'edit_terms'   => 'do_not_allow',
+					'delete_terms' => 'do_not_allow',
+					'assign_terms' => 'do_not_allow',
+				),
 			)
 		);
 	}

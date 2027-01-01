@@ -6,7 +6,7 @@ Ordner für die WordPress-Mediathek: Ordnerbaum, Drag & Drop, Upload direkt in d
 
 | | |
 |---|---|
-| Aktuelle Version | 3.0.2 |
+| Aktuelle Version | 3.1.0 |
 | WordPress | ab 6.5, getestet bis 7.1.3 |
 | PHP | ab 8.0 |
 | Lizenz | GPL-2.0-or-later |
@@ -121,7 +121,8 @@ uninstall.php              Aufräumen beim Löschen
 | Name | Standard | Zweck |
 |---|---|---|
 | Filter `mlab_media_folder_use_capability` | `upload_files` | Wer Ordner sieht und Dateien verschiebt |
-| Filter `mlab_media_folder_manage_capability` | `upload_files` | Wer Ordner anlegt, umbenennt, verschiebt und löscht |
+| Filter `mlab_media_folder_manage_capability` | `upload_files` | Wer Ordner anlegt und eigene Ordner umbenennt, verschiebt und löscht |
+| Filter `mlab_media_folder_manage_others_capability` | `edit_others_posts` | Wer auch Ordner anderer Personen ändert |
 | Filter `mlab_media_folder_audit_capability` | `manage_options` | Wer vollständige Media-Health-Audits manuell neu starten darf |
 | Filter `mlab_media_folder_update_repository` | `momentumlab-ch/mlab-media-folder` | GitHub-Repo für die Standalone-Update-Prüfung |
 | Filter `mlab_media_folder_settings_capability` | `manage_options` | Wer pluginweite Automation-/Pro-Einstellungen ändern darf |

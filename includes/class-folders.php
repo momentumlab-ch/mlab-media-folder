@@ -70,7 +70,7 @@ final class Folders {
 	/**
 	 * Returns all folders as a flat list, sorted naturally by name.
 	 *
-	 * @return array<int, array{id:int, name:string, parent:int, count:int}>
+	 * @return array<int, array{id:int, name:string, parent:int, count:int, color:string, change:bool, locked:bool}>
 	 */
 	public static function all() {
 		$terms = get_terms(
@@ -95,6 +95,8 @@ final class Folders {
 					'parent' => (int) $term->parent,
 					'count'  => $counts[ (int) $term->term_id ] ?? 0,
 					'color'  => Features::available( 'advanced_folder_style' ) ? $rules['color'] : '',
+					'change' => Folder_Permissions::can_change( (int) $term->term_id ),
+					'locked' => (bool) ( $rules['roles'] || $rules['users'] ),
 				);
 			},
 			$terms
@@ -127,17 +129,29 @@ final class Folders {
 			$where .= ' AND p.ID NOT IN (' . implode( ',', $hidden ) . ')';
 		}
 
+		return $where . self::access_sql();
+	}
+
+	/**
+	 * SQL condition that leaves out files in folders the user must not see.
+	 * The posts table needs the alias "p".
+	 *
+	 * @return string Empty, or a condition that starts with AND. Contains only integers and constants.
+	 */
+	public static function access_sql() {
+		global $wpdb;
+
 		$blocked = Folder_Permissions::inaccessible_ids();
-		if ( $blocked ) {
-			$where .= " AND NOT EXISTS (
-				SELECT 1 FROM {$wpdb->term_relationships} atr
-				INNER JOIN {$wpdb->term_taxonomy} att ON att.term_taxonomy_id = atr.term_taxonomy_id
-				WHERE atr.object_id = p.ID
-				AND att.taxonomy = '" . Taxonomy::NAME . "'
-				AND att.term_id IN (" . implode( ',', array_map( 'intval', $blocked ) ) . ')
-			)';
+		if ( ! $blocked ) {
+			return '';
 		}
-		return $where;
+		return " AND NOT EXISTS (
+			SELECT 1 FROM {$wpdb->term_relationships} atr
+			INNER JOIN {$wpdb->term_taxonomy} att ON att.term_taxonomy_id = atr.term_taxonomy_id
+			WHERE atr.object_id = p.ID
+			AND att.taxonomy = '" . Taxonomy::NAME . "'
+			AND att.term_id IN (" . implode( ',', array_map( 'intval', $blocked ) ) . ')
+		)';
 	}
 
 	/**
@@ -230,12 +244,9 @@ final class Folders {
 			return $cached;
 		}
 
-		$entries = 0;
-		foreach ( (array) wp_count_attachments() as $mime => $count ) {
-			if ( 'trash' !== $mime ) {
-				$entries += (int) $count;
-			}
-		}
+		$access = self::access_sql();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Aggregate count; the condition contains only integers and constants.
+		$entries = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} p WHERE p.post_type = 'attachment' AND p.post_status <> 'trash' {$access}" );
 
 		$in_folder = "AND NOT EXISTS (
 			SELECT 1 FROM {$wpdb->term_relationships} tr
@@ -356,12 +367,17 @@ final class Folders {
 			return $result;
 		}
 
+		// Authors may later change the folders they created, see Folder_Permissions::can_change().
+		update_term_meta( (int) $result['term_id'], Folder_Permissions::CREATOR_META, get_current_user_id() );
+
 		self::clear_cache();
 		return array(
 			'id'     => (int) $result['term_id'],
 			'name'   => $name,
 			'parent' => $parent_id,
 			'count'  => 0,
+			'change' => true,
+			'locked' => false,
 		);
 	}
 
@@ -414,6 +430,9 @@ final class Folders {
 		if ( ! Folder_Permissions::can_access( $id ) ) {
 			return new WP_Error( 'mlab_media_folder_forbidden_folder', __( 'You are not allowed to use this folder.', 'mlab-media-folder' ), array( 'status' => 403 ) );
 		}
+		if ( ! Folder_Permissions::can_change( $id ) ) {
+			return self::not_your_folder();
+		}
 		$term = get_term( $id, Taxonomy::NAME );
 		$args = array();
 
@@ -427,6 +446,9 @@ final class Folders {
 			}
 			if ( $new_parent && ! Folder_Permissions::can_access( $new_parent ) ) {
 				return new WP_Error( 'mlab_media_folder_forbidden_parent', __( 'You are not allowed to move a folder there.', 'mlab-media-folder' ), array( 'status' => 403 ) );
+			}
+			if ( Folder_Permissions::loosens( (int) $term->parent, $new_parent ) && ! current_user_can( Plugin::settings_capability() ) ) {
+				return self::still_locked();
 			}
 			$descendants = get_term_children( $id, Taxonomy::NAME );
 			if ( ! is_wp_error( $descendants ) && in_array( $new_parent, array_map( 'intval', $descendants ), true ) ) {
@@ -466,6 +488,20 @@ final class Folders {
 	}
 
 	/**
+	 * Error for changing a folder of somebody else.
+	 */
+	private static function not_your_folder(): WP_Error {
+		return new WP_Error( 'mlab_media_folder_not_owner', __( 'You can only change folders you created yourself. Ask an editor or administrator.', 'mlab-media-folder' ), array( 'status' => 403 ) );
+	}
+
+	/**
+	 * Error for an action that would make restricted files visible.
+	 */
+	private static function still_locked(): WP_Error {
+		return new WP_Error( 'mlab_media_folder_restricted', __( 'This folder has restricted access. Only an administrator can delete it or move it out, because its files would become visible to others.', 'mlab-media-folder' ), array( 'status' => 403 ) );
+	}
+
+	/**
 	 * Deletes a folder. Its files and subfolders move to the parent folder
 	 * (or become unfiled / top level). Files themselves are never deleted.
 	 *
@@ -480,8 +516,14 @@ final class Folders {
 		if ( ! Folder_Permissions::can_access( $id ) ) {
 			return new WP_Error( 'mlab_media_folder_forbidden_folder', __( 'You are not allowed to use this folder.', 'mlab-media-folder' ), array( 'status' => 403 ) );
 		}
+		if ( ! Folder_Permissions::can_change( $id ) ) {
+			return self::not_your_folder();
+		}
 		$term      = get_term( $id, Taxonomy::NAME );
 		$parent_id = (int) $term->parent;
+		if ( Folder_Permissions::loosens( $id, $parent_id ) && ! current_user_can( Plugin::settings_capability() ) ) {
+			return self::still_locked();
+		}
 		if ( $parent_id && ! Folder_Permissions::can_access( $parent_id ) ) {
 			return new WP_Error( 'mlab_media_folder_forbidden_parent', __( 'You are not allowed to move this folder content to its parent.', 'mlab-media-folder' ), array( 'status' => 403 ) );
 		}
@@ -510,13 +552,20 @@ final class Folders {
 		);
 		if ( ! is_wp_error( $children ) ) {
 			foreach ( $children as $child_id ) {
+				if ( ! Folder_Permissions::can_change( (int) $child_id ) ) {
+					return self::not_your_folder();
+				}
+			}
+			foreach ( $children as $child_id ) {
 				wp_update_term( (int) $child_id, Taxonomy::NAME, array( 'parent' => $parent_id ) );
 			}
 		}
 
 		if ( $attachment_ids && $parent_id ) {
 			foreach ( $attachment_ids as $attachment_id ) {
-				wp_set_object_terms( (int) $attachment_id, array( $parent_id ), Taxonomy::NAME, false );
+				// Keep other folders of the file; only the deleted one is replaced.
+				$folders = array_diff( self::all_of_attachment( (int) $attachment_id ), array( $id ) );
+				wp_set_object_terms( (int) $attachment_id, array_values( array_unique( array_merge( $folders, array( $parent_id ) ) ) ), Taxonomy::NAME, false );
 			}
 		}
 
@@ -569,6 +618,10 @@ final class Folders {
 			}
 		}
 
+		if ( $moved ) {
+			self::clear_cache();
+		}
+
 		return array(
 			'moved'    => $moved,
 			'skipped'  => $skipped,
@@ -584,11 +637,19 @@ final class Folders {
 	 * @return int
 	 */
 	public static function of_attachment( $attachment_id ) {
-		$ids = wp_get_object_terms( (int) $attachment_id, Taxonomy::NAME, array( 'fields' => 'ids' ) );
-		if ( is_wp_error( $ids ) || ! $ids ) {
-			return 0;
-		}
-		return (int) $ids[0];
+		$ids = self::all_of_attachment( $attachment_id );
+		return $ids ? $ids[0] : 0;
+	}
+
+	/**
+	 * Returns every folder ID of an attachment, from the term cache.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 * @return int[]
+	 */
+	public static function all_of_attachment( $attachment_id ) {
+		$terms = get_the_terms( (int) $attachment_id, Taxonomy::NAME );
+		return is_array( $terms ) ? array_map( 'intval', wp_list_pluck( $terms, 'term_id' ) ) : array();
 	}
 
 	/**
