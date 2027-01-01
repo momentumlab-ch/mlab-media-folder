@@ -13,18 +13,13 @@ defined( 'ABSPATH' ) || exit;
  * Rebuilds existing attachment derivatives in bounded background batches.
  *
  * Old derivatives are not deleted, so embedded historic URLs continue to work.
+ * See Size_Rebuild for the work on one image.
  */
 final class Bulk_Optimize {
 
 	const OPTION = 'mlab_media_folder_bulk_optimize';
 	const HOOK   = 'mlab_media_folder_bulk_optimize_batch';
 	const BATCH  = 8;
-
-	/**
-	 * Switched off: the rebuild starts from the scaled file, so WordPress loses
-	 * the link to the uploaded original and the main URL changes.
-	 */
-	const ENABLED = false;
 
 	/**
 	 * Register cron hook.
@@ -34,10 +29,17 @@ final class Bulk_Optimize {
 	}
 
 	/**
+	 * Whether a rebuild would change anything with the saved settings.
+	 */
+	public static function available(): bool {
+		return Features::is_pro() && '' !== Image_Optimization::target_mime( 'image/jpeg' );
+	}
+
+	/**
 	 * Start a fresh rebuild.
 	 */
 	public static function start(): bool {
-		if ( ! self::ENABLED || ! Features::is_pro() ) {
+		if ( ! self::available() ) {
 			return false;
 		}
 
@@ -66,7 +68,7 @@ final class Bulk_Optimize {
 	public function run_batch(): void {
 		global $wpdb;
 
-		if ( ! self::ENABLED || ! Features::is_pro() ) {
+		if ( ! self::available() ) {
 			delete_option( self::OPTION );
 			return;
 		}
@@ -94,7 +96,7 @@ final class Bulk_Optimize {
 			)
 		);
 
-		if ( ! function_exists( 'wp_generate_attachment_metadata' ) ) {
+		if ( ! function_exists( 'wp_get_image_editor' ) || ! function_exists( 'wp_update_image_subsizes' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/image.php';
 		}
 
@@ -102,17 +104,10 @@ final class Bulk_Optimize {
 			$state['cursor'] = $id;
 			++$state['checked'];
 
-			$file = get_attached_file( $id );
-			if ( ! is_string( $file ) || ! is_readable( $file ) ) {
-				++$state['failed'];
-				continue;
-			}
-
-			$metadata = wp_generate_attachment_metadata( $id, $file );
-			if ( is_array( $metadata ) && $metadata ) {
-				wp_update_attachment_metadata( $id, $metadata );
+			$result = Size_Rebuild::run( $id );
+			if ( Size_Rebuild::DONE === $result ) {
 				++$state['rebuilt'];
-			} else {
+			} elseif ( Size_Rebuild::FAILED === $result ) {
 				++$state['failed'];
 			}
 		}

@@ -119,51 +119,55 @@ final class Image_Optimization {
 			return $metadata;
 		}
 
-		$original = get_attached_file( (int) $attachment_id );
-		if ( ! is_string( $original ) || '' === $original ) {
+		$main = get_attached_file( (int) $attachment_id );
+		if ( ! is_string( $main ) || '' === $main ) {
 			return $metadata;
 		}
-		$dir = dirname( $original );
+		if ( ! empty( $metadata['original_image'] ) ) {
+			// WordPress created the main file from the uploaded original, so it is a derivative too.
+			self::clean( $main );
+			clearstatcache( true, $main );
+			$metadata['filesize'] = is_file( $main ) ? filesize( $main ) : 0;
+		}
 
-		foreach ( (array) ( $metadata['sizes'] ?? array() ) as $size ) {
+		foreach ( (array) ( $metadata['sizes'] ?? array() ) as $name => $size ) {
 			if ( ! is_array( $size ) || empty( $size['file'] ) ) {
 				continue;
 			}
-			$path = path_join( $dir, wp_basename( (string) $size['file'] ) );
-			self::strip_file_metadata( $path, $policy );
+			$path = path_join( dirname( $main ), wp_basename( (string) $size['file'] ) );
+			self::clean( $path );
+			clearstatcache( true, $path );
+			if ( is_file( $path ) ) {
+				$metadata['sizes'][ $name ]['filesize'] = filesize( $path );
+			}
 		}
 
 		return $metadata;
 	}
 
 	/**
-	 * Apply one privacy policy to a generated derivative.
+	 * Apply the saved privacy policy to one generated file.
 	 *
-	 * @param string $path   Derivative path.
-	 * @param string $policy Privacy policy.
+	 * @param string $path File path.
 	 */
-	private static function strip_file_metadata( string $path, string $policy ): void {
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_is_writable -- Local derivative written by WordPress/Imagick.
-		if ( ! is_file( $path ) || ! is_writable( $path ) ) {
+	public static function clean( string $path ): void {
+		$settings = Optimization_Settings::get();
+		$policy   = (string) $settings['exif_policy'];
+		if ( 'keep' === $policy || ! Features::is_pro() ) {
 			return;
 		}
+		$is_avif = 'avif' === strtolower( pathinfo( $path, PATHINFO_EXTENSION ) );
+		Image_Metadata::clean( $path, $policy, absint( $settings[ $is_avif ? 'avif_quality' : 'webp_quality' ] ) );
+	}
 
-		try {
-			$image = new \Imagick( $path );
-			if ( 'strip_all' === $policy ) {
-				$image->stripImage();
-			} elseif ( 'strip_gps' === $policy ) {
-				foreach ( array_keys( $image->getImageProperties( 'exif:GPS*' ) ) as $property ) {
-					$image->deleteImageProperty( $property );
-				}
-			}
-			$image->writeImage( $path );
-			$image->clear();
-			$image->destroy();
-		} catch ( \Throwable $error ) {
-			// Privacy cleanup is best effort and must never break an upload.
-			unset( $error );
-		}
+	/**
+	 * Format that a file of this type is converted to, '' for no conversion.
+	 *
+	 * @param string $mime Source MIME type.
+	 */
+	public static function target_mime( string $mime ): string {
+		$formats = ( new self() )->output_format( array() );
+		return (string) ( $formats[ $mime ] ?? '' );
 	}
 
 	/**

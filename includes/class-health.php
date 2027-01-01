@@ -279,14 +279,16 @@ final class Health {
 		}
 		$ids = get_posts(
 			array(
-				'post_type'        => 'attachment',
-				'post_status'      => array_values( get_post_stati() ),
-				'numberposts'      => (int) $limit,
-				'post__not_in'     => array( (int) $attachment_id ),
-				'fields'           => 'ids',
-				'meta_key'         => '_wp_attached_file', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
-				'meta_value'       => $file, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
-				'suppress_filters' => true,
+				'post_type'             => 'attachment',
+				'post_status'           => array_values( get_post_stati() ),
+				'numberposts'           => (int) $limit,
+				'post__not_in'          => array( (int) $attachment_id ),
+				'fields'                => 'ids',
+				'meta_key'              => '_wp_attached_file', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+				'meta_value'            => $file, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+				'suppress_filters'      => true,
+				// Also finds restricted entries, otherwise their shared file would be deleted.
+				Access_Guard::QUERY_VAR => 'all',
 			)
 		);
 		return array_map( 'intval', $ids );
@@ -307,14 +309,16 @@ final class Health {
 		}
 		$ids = get_posts(
 			array(
-				'post_type'        => 'attachment',
-				'post_status'      => array_values( get_post_stati() ),
-				'numberposts'      => max( 1, (int) $limit ),
-				'post__not_in'     => array( (int) $attachment_id ),
-				'fields'           => 'ids',
-				'meta_key'         => Content_Audit::HASH_META, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
-				'meta_value'       => $hash, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
-				'suppress_filters' => true,
+				'post_type'             => 'attachment',
+				'post_status'           => array_values( get_post_stati() ),
+				'numberposts'           => max( 1, (int) $limit ),
+				'post__not_in'          => array( (int) $attachment_id ),
+				'fields'                => 'ids',
+				'meta_key'              => Content_Audit::HASH_META, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+				'meta_value'            => $hash, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+				'suppress_filters'      => true,
+				// Also finds restricted entries, otherwise their shared file would be deleted.
+				Access_Guard::QUERY_VAR => 'all',
 			)
 		);
 		return array_map( 'intval', $ids );

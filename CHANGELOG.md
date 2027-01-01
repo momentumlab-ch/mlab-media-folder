@@ -1,5 +1,29 @@
 # Changelog
 
+## [3.1.0] - 2027-01-01
+
+### Security
+- Folder restrictions are enforced centrally: capabilities for reading, editing and deleting a file, every attachment query in the admin, the core media REST API (also for visitors), media dialogs and XML-RPC.
+- Core term screens, XML-RPC term calls and raw media fields can no longer change folders or assign files past the folder rules.
+- Authors can only rename, move and delete folders they created. Folders from before 3.1.0 have no stored creator and can be changed by editors and administrators.
+- Only administrators can delete a restricted folder or move a folder out of a restricted one; a warning explains who sees the files afterwards.
+- A file in several folders is accessible only if all of them are. Folder restrictions are no longer optional in queries with an OR condition.
+- Search and the entry counter no longer include restricted files.
+
+### Added
+- The rebuild of existing image sizes returns. It creates only the smaller sizes from the uploaded original, keeps the main file, its URL and the original, keeps a size when the new file is not smaller, and removes replaced files together with the image.
+- Filter `mlab_media_folder_manage_others_capability`.
+
+### Fixed
+- "Remove GPS metadata" had no effect. The location is now removed from all generated sizes including the scaled main file. Uploaded originals stay unchanged and still contain it.
+- "Remove all metadata" keeps the colour profile, so colours do not change.
+- "Recent uploads" and saved views by age or uploader did not filter in the list view.
+- Folder counters were outdated after moving files.
+- Visitors were treated as locked out of unrestricted folders once any restriction existed.
+
+### Changed
+- The website itself is not restricted: pages keep showing images from restricted folders, and uploaded files stay public by URL.
+
 ## [3.0.2] - 2027-01-01
 
 ### Fixed

@@ -6,6 +6,12 @@ return array(
 	'language' => 'de_CH',
 	'project-id-version' => 'MomentumLab Media Folder 3.0.0',
 	'messages' => array(
+		'Access to the current parent folder is restricted. After moving, others can see the files of this folder in the media library. Move anyway?' => 'Der Zugriff auf den übergeordneten Ordner ist eingeschränkt. Nach dem Verschieben können andere die Dateien dieses Ordners in der Mediathek sehen. Trotzdem verschieben?',
+		'This file is in a folder you are not allowed to use.' => 'Diese Datei liegt in einem Ordner, auf den Sie keinen Zugriff haben.',
+		'You can only change folders you created yourself. Ask an editor or administrator.' => 'Sie können nur Ordner ändern, die Sie selbst angelegt haben. Fragen Sie jemanden aus der Redaktion oder Administration.',
+		'This folder has restricted access. Only an administrator can delete it or move it out, because its files would become visible to others.' => 'Der Zugriff auf diesen Ordner ist eingeschränkt. Nur die Administration kann ihn löschen oder herausziehen, weil seine Dateien sonst für andere sichtbar würden.',
+		'Access to this folder is restricted. Afterwards everyone who can access the level above sees its files in the media library.' => 'Der Zugriff auf diesen Ordner ist eingeschränkt. Danach sehen alle mit Zugriff auf die Ebene darüber seine Dateien in der Mediathek.',
+		'Uploaded originals are never replaced or deleted. Existing URLs remain valid; the rebuild keeps older image sizes until the image is deleted.' => 'Hochgeladene Originale werden nie ersetzt oder gelöscht. Bestehende Adressen bleiben gültig; ältere Bildgrössen bleiben liegen, bis das Bild gelöscht wird.',
 		'Edit details' => 'Details bearbeiten',
 		'The details could not be loaded here. Open them in the WordPress view.' => 'Die Details konnten hier nicht geladen werden. In der WordPress-Ansicht öffnen.',
 		'Click a file to see its details here.' => 'Auf eine Datei klicken, um hier ihre Details zu sehen.',
