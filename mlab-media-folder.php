@@ -3,7 +3,7 @@
  * Plugin Name:       MomentumLab Media Folder
  * Plugin URI:        https://momentumlab.ch/
  * Description:       A focused Media Library workspace with folders, Smart Views, Media Health, search, optimization and optional Pro automation.
- * Version:           3.3.0
+ * Version:           3.4.0
  * Requires at least: 6.5
  * Requires PHP:      8.0
  * Author:            MomentumLab
@@ -19,7 +19,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'MLAB_MEDIA_FOLDER_VERSION', '3.3.0' );
+define( 'MLAB_MEDIA_FOLDER_VERSION', '3.4.0' );
 define( 'MLAB_MEDIA_FOLDER_FILE', __FILE__ );
 define( 'MLAB_MEDIA_FOLDER_DIR', plugin_dir_path( __FILE__ ) );
 define( 'MLAB_MEDIA_FOLDER_URL', plugin_dir_url( __FILE__ ) );
@@ -45,6 +45,9 @@ require_once MLAB_MEDIA_FOLDER_DIR . 'includes/class-file-replace.php';
 require_once MLAB_MEDIA_FOLDER_DIR . 'includes/class-media-rights.php';
 require_once MLAB_MEDIA_FOLDER_DIR . 'includes/class-duplicate-upload.php';
 require_once MLAB_MEDIA_FOLDER_DIR . 'includes/class-structure-import.php';
+require_once MLAB_MEDIA_FOLDER_DIR . 'includes/class-zip-stream.php';
+require_once MLAB_MEDIA_FOLDER_DIR . 'includes/class-folder-zip.php';
+require_once MLAB_MEDIA_FOLDER_DIR . 'includes/class-folder-gallery.php';
 require_once MLAB_MEDIA_FOLDER_DIR . 'includes/class-bulk-optimize.php';
 require_once MLAB_MEDIA_FOLDER_DIR . 'includes/class-upload-naming.php';
 require_once MLAB_MEDIA_FOLDER_DIR . 'includes/class-automation-queue.php';

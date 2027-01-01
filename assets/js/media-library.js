@@ -714,6 +714,9 @@
 						items.push( [ i18n.folderColor, 'color' ] );
 					}
 				}
+				if ( data.features && data.features.folder_zip && data.features.folder_zip.available ) {
+					items.push( [ i18n.downloadZip, 'zip' ] );
+				}
 				if ( canChange ) {
 					items.push( [ i18n.delete, 'delete' ] );
 				}
@@ -1139,6 +1142,15 @@
 			} else if ( 'duplicate' === action ) {
 				api( '/folders/' + folder.id + '/duplicate', { method: 'POST' } )
 					.then( reload )
+					.catch( function ( error ) { announce( errorMessage( error ), true ); } );
+			} else if ( 'zip' === action ) {
+				announce( i18n.zipPreparing );
+				api( '/folders/' + folder.id + '/zip' )
+					.then( function ( response ) {
+						announce( sprintf( i18n.zipStarts, response.files, response.size ) );
+						// Sent as an attachment, so the page stays open.
+						window.location.href = response.url;
+					} )
 					.catch( function ( error ) { announce( errorMessage( error ), true ); } );
 			} else if ( 'color' === action ) {
 				var $picker = $( '<input type="color" class="mlab-media-folder-color-picker" aria-label="' + i18n.folderColor + '">' )

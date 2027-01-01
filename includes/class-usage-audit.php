@@ -20,6 +20,11 @@ final class Usage_Audit {
 	const BATCH     = 100;
 
 	/**
+	 * Folders shown by a folder gallery.
+	 */
+	const GALLERY_OPTION = 'mlab_mf_gallery_folders';
+
+	/**
 	 * Register lifecycle hooks.
 	 */
 	public function hooks(): void {
@@ -29,6 +34,7 @@ final class Usage_Audit {
 		add_action( 'add_attachment', array( __CLASS__, 'restart' ) );
 		add_action( 'delete_attachment', array( __CLASS__, 'restart' ) );
 		add_action( 'init', array( $this, 'schedule_if_needed' ), 32 );
+		add_action( 'set_object_terms', array( $this, 'files_moved' ), 30, 6 );
 	}
 
 	/**
@@ -44,9 +50,49 @@ final class Usage_Audit {
 
 		$state = self::status();
 		if ( '' !== $state['generation'] ) {
-			self::mark_post_references( $post_id, (string) $post->post_content, $state['generation'] );
+			$folders = self::mark_post_references( $post_id, (string) $post->post_content, $state['generation'] );
+			if ( array_diff( $folders, self::gallery_folders() ) ) {
+				update_option( self::GALLERY_OPTION, array_values( array_unique( array_merge( self::gallery_folders(), $folders ) ) ), true );
+			}
 		}
 		self::mark_dirty( $state );
+	}
+
+	/**
+	 * Files of a gallery changed: check usage again and tell cache plugins.
+	 *
+	 * @param int    $object_id Attachment.
+	 * @param array  $terms     Terms.
+	 * @param int[]  $ids_after  New term taxonomy IDs.
+	 * @param string $taxonomy  Taxonomy.
+	 * @param bool   $append    Whether terms were added.
+	 * @param int[]  $ids_before Old term taxonomy IDs.
+	 */
+	public function files_moved( $object_id, $terms, $ids_after, $taxonomy, $append = false, $ids_before = array() ): void {
+		static $queued = false;
+		if ( $queued || Taxonomy::NAME !== $taxonomy || ! self::gallery_folders() || array_map( 'intval', (array) $ids_after ) === array_map( 'intval', (array) $ids_before ) ) {
+			return;
+		}
+		$queued = true;
+		add_action(
+			'shutdown',
+			static function (): void {
+				self::mark_dirty( self::status() );
+				/**
+				 * Files were moved on a website with folder galleries, for example to clear a page cache.
+				 */
+				do_action( 'mlab_media_folder_gallery_changed' );
+			}
+		);
+	}
+
+	/**
+	 * Folders shown by a folder gallery, including subfolders.
+	 *
+	 * @return int[]
+	 */
+	public static function gallery_folders(): array {
+		return array_map( 'intval', (array) get_option( self::GALLERY_OPTION, array() ) );
 	}
 
 	/**
@@ -127,13 +173,14 @@ final class Usage_Audit {
 			$state['cursor'] = $post_id;
 			++$state['checked'];
 
-			self::mark_post_references( $post_id, (string) $post->post_content, $state['generation'] );
+			$state['galleries'] = array_values( array_unique( array_merge( $state['galleries'], self::mark_post_references( $post_id, (string) $post->post_content, $state['generation'] ) ) ) );
 		}
 
 		$state['complete'] = count( (array) $posts ) < self::BATCH;
 		$state['updated']  = time();
 		update_option( self::OPTION, $state, false );
 		if ( $state['complete'] ) {
+			update_option( self::GALLERY_OPTION, $state['galleries'], true );
 			Folders::clear_cache();
 			if ( ! empty( $state['dirty'] ) ) {
 				self::restart();
@@ -166,8 +213,9 @@ final class Usage_Audit {
 	 * @param int    $post_id    Post ID.
 	 * @param string $content    Post content.
 	 * @param string $generation Audit generation.
+	 * @return int[] Folders shown by galleries of the post.
 	 */
-	private static function mark_post_references( int $post_id, string $content, string $generation ): void {
+	private static function mark_post_references( int $post_id, string $content, string $generation ): array {
 		$ids = self::ids_from_content( $content );
 
 		$thumbnail = absint( get_post_meta( $post_id, '_thumbnail_id', true ) );
@@ -180,11 +228,22 @@ final class Usage_Audit {
 			$ids = array_merge( $ids, array_map( 'absint', explode( ',', $product_gallery ) ) );
 		}
 
+		$folders = Folder_Gallery::folders_in( $content . ' ' . (string) get_post_meta( $post_id, '_elementor_data', true ) );
+		foreach ( $folders as $folder ) {
+			$children = get_term_children( $folder, Taxonomy::NAME );
+			$folders  = array_merge( $folders, is_wp_error( $children ) ? array() : array_map( 'intval', $children ) );
+		}
+		if ( $folders ) {
+			$files = get_objects_in_term( $folders, Taxonomy::NAME );
+			$ids   = array_merge( $ids, is_wp_error( $files ) ? array() : array_map( 'intval', $files ) );
+		}
+
 		foreach ( array_values( array_unique( array_filter( $ids ) ) ) as $attachment_id ) {
 			if ( 'attachment' === get_post_type( $attachment_id ) ) {
 				update_post_meta( $attachment_id, self::SEEN_META, $generation );
 			}
 		}
+		return array_values( array_unique( $folders ) );
 	}
 
 	/**
@@ -228,6 +287,7 @@ final class Usage_Audit {
 				'complete'   => false,
 				'dirty'      => false,
 				'updated'    => 0,
+				'galleries'  => array(),
 			),
 			$state
 		);

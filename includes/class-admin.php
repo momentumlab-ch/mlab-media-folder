@@ -165,6 +165,10 @@ final class Admin {
 				/* translators: %d: number of days. */
 				'foundExpiring'   => sprintf( __( 'Files that may only be used for another %d days or whose permission has expired.', 'mlab-media-folder' ), Media_Rights::notice_days() ),
 				'doExpiring'      => __( 'Extend the permission and enter the new date, or replace the picture on your website.', 'mlab-media-folder' ),
+				'downloadZip'     => __( 'Download as ZIP', 'mlab-media-folder' ),
+				'zipPreparing'    => __( 'Preparing download …', 'mlab-media-folder' ),
+				/* translators: 1: number of files, 2: size. */
+				'zipStarts'       => __( 'Download starts: %1$d file(s), %2$s.', 'mlab-media-folder' ),
 				'rights'          => __( 'Image rights', 'mlab-media-folder' ),
 				/* translators: %d: number of files. */
 				'rightsSaved'     => __( 'Image rights saved for %d file(s).', 'mlab-media-folder' ),

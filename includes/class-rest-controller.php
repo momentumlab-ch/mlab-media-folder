@@ -440,6 +440,10 @@ final class Rest_Controller {
 			);
 		}
 
+		if ( array_intersect( Folders::all_of_attachment( (int) $post->ID ), Usage_Audit::gallery_folders() ) ) {
+			$rows[] = __( 'The folder of this file is shown as a folder gallery.', 'mlab-media-folder' );
+		}
+
 		if ( ! $rows ) {
 			$rows[] = __( 'No direct usage found. Page builders, links and theme settings are not checked.', 'mlab-media-folder' );
 		}
