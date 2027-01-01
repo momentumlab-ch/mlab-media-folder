@@ -1447,3 +1447,15 @@ body.mlab-mf-inspector-open #wpbody-content{padding-right:0!important}
 	.mlab-mf-alt-image img{max-height:32vh}
 	.mlab-mf-alt .button,.mlab-mf-replace .button{min-height:44px}
 }
+
+/* ---------- 3.3 image rights, duplicate uploads ---------- */
+.mlab-mf-rights{width:min(520px,calc(100vw - 32px))}
+.mlab-mf-rights-form{padding:18px}
+.mlab-mf-rights-form label{display:block;margin-bottom:6px;font-size:14px;font-weight:600}
+.mlab-mf-rights-form input{width:100%;min-height:42px;border:1px solid #d0d5dd;border-radius:10px;font-size:16px}
+.mlab-mf-rights-form small{display:block;margin-top:5px;color:#667085}
+.mlab-media-folder-duplicates{display:block}
+.mlab-media-folder-duplicates ul{max-height:260px;margin:8px 0;overflow:auto}
+.mlab-media-folder-duplicates li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;padding:8px 0;border-top:1px solid var(--mlab-line)}
+.mlab-media-folder-duplicates li img{border-radius:6px;object-fit:cover}
+.mlab-media-folder-duplicates li span{flex:1 1 calc(100% - 48px);min-width:0;overflow-wrap:anywhere}

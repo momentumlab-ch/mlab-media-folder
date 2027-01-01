@@ -91,6 +91,10 @@
 		return '<span class="mlab-mf-health-pill ' + ( tone || '' ) + '">' + escapeHtml( label ) + '</span>';
 	}
 
+	function rightsText( rights ) {
+		return [ rights.credit, rights.license, rights.label ? data.workspaceI18n.usableUntil.replace( '%s', rights.label ) : '' ].filter( Boolean ).join( ' · ' ) || '—';
+	}
+
 	function renderInspector( item ) {
 		var size = item.size ? Math.round( item.size / 1024 ) + ' KB' : '—';
 		var tags = item.tags && item.tags.length ? item.tags.map( escapeHtml ).join( ' · ' ) : '—';
@@ -104,16 +108,25 @@
 				'<div><dt>' + escapeHtml( data.workspaceI18n.usage ) + '</dt><dd>' + escapeHtml( item.usage && item.usage.length ? item.usage.join( ' · ' ) : '—' ) + '</dd></div>' +
 				'<div><dt>' + escapeHtml( data.workspaceI18n.size ) + '</dt><dd>' + escapeHtml( size ) + '</dd></div>' +
 				'<div><dt>' + escapeHtml( data.workspaceI18n.altText ) + '</dt><dd>' + escapeHtml( item.alt_text || ( item.decorative ? data.workspaceI18n.decorative : '—' ) ) + '</dd></div>' +
+				( item.rights ? '<div><dt>' + escapeHtml( data.workspaceI18n.rights ) + '</dt><dd>' + escapeHtml( rightsText( item.rights ) ) + '<br><button type="button" class="button-link mlab-mf-rights-edit">' + escapeHtml( data.workspaceI18n.rightsEdit ) + '</button></dd></div>' : '' ) +
 				'<div><dt>' + escapeHtml( data.workspaceI18n.tags ) + '</dt><dd>' + tags + '</dd></div>' +
 			'</dl>' +
 			'<div class="mlab-mf-inspector-health">' +
 				healthPill( data.workspaceI18n.duplicate, item.health.duplicate, 'is-warn' ) +
 				healthPill( data.workspaceI18n.missing, item.health.missing, 'is-bad' ) +
+				healthPill( data.workspaceI18n.expired, item.rights && 'expired' === item.rights.state, 'is-bad' ) +
+				healthPill( data.workspaceI18n.expiresSoon, item.rights && 'soon' === item.rights.state, 'is-warn' ) +
 				healthPill( data.workspaceI18n.noAlt, item.health.no_alt, 'is-warn' ) +
 			'</div>' +
 			( item.ai.available ? '<div class="mlab-mf-ai-box"><strong>' + escapeHtml( data.workspaceI18n.aiMetadata ) + '</strong><p>' + escapeHtml( item.ai.key ? data.workspaceI18n.aiReady : data.workspaceI18n.aiNeedsKey ) + '</p><button type="button" class="button mlab-mf-ai-suggest" data-id="' + item.id + '"' + ( item.ai.key ? '' : ' disabled' ) + '>' + escapeHtml( data.workspaceI18n.generate ) + '</button><div class="mlab-mf-ai-output"></div></div>' : '' )
 		).addClass( 'is-open' ).removeAttr( 'hidden' );
 		$inspector.find( '.mlab-mf-inspector-meta' ).before( editLink( item.id ) );
+		$inspector.find( '.mlab-mf-rights-edit' ).on( 'click', function () {
+			window.mlabMediaFolderRights( [ item.id ], item.rights, function () {
+				$( document ).trigger( 'mlab-media-folder:changed' );
+				inspect( item.id );
+			} );
+		} );
 		if ( item.replace ) {
 			$inspector.find( '.mlab-mf-inspector-edit' ).after( replaceBox( item ) );
 		}

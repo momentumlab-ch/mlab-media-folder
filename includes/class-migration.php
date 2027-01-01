@@ -642,7 +642,7 @@ final class Migration {
 	 * @param string $name      Folder name.
 	 * @param int    $parent_id Parent folder ID.
 	 */
-	private static function find_child_by_name( string $name, int $parent_id ): int {
+	public static function find_child_by_name( string $name, int $parent_id ): int {
 		$terms = get_terms(
 			array(
 				'taxonomy'   => Taxonomy::NAME,

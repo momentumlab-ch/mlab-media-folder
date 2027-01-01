@@ -35,14 +35,19 @@
 	TASKS.unused = { total: 'unused', label: 'unused', icon: 'dashicons-hidden', next: 'nextUnused', found: 'foundUnused', todo: 'doUnused' };
 	TASKS.unattached = { total: 'unattached', label: 'unattached', icon: 'dashicons-admin-page', next: 'nextUnattached', found: 'foundUnattached', todo: 'doUnattached' };
 	TASKS.large = { total: 'large', label: 'large', icon: 'dashicons-chart-bar', next: 'nextLarge', found: 'foundLarge', todo: 'doLarge' };
+	TASKS.expiring = { total: 'expiring', label: 'expiring', icon: 'dashicons-calendar-alt', next: 'nextExpiring', found: 'foundExpiring', todo: 'doExpiring' };
 	TASKS.duplicate = { total: 'duplicate', label: 'duplicate', icon: 'dashicons-images-alt2', next: 'nextDuplicate', found: 'foundDuplicate', todo: 'doDuplicate' };
 	TASKS.missing = { total: 'missing', label: 'missing', icon: 'dashicons-warning', next: 'nextMissing', found: 'foundMissing', todo: 'doMissing' };
 	var TASK_ORDER = [ 'recent', data.unfiled, 'noalt', 'unattached', 'large', 'duplicate', 'missing' ];
+	if ( data.features && data.features.media_rights && data.features.media_rights.available ) {
+		TASK_ORDER.unshift( 'expiring' );
+	}
 
 	var state = {
 		folders: data.folders || [],
 		dynamicViews: data.dynamicViews || [],
 		usageAudit: data.usageAudit || { complete: false },
+		duplicates: data.duplicates || [],
 		totals: data.totals || { all: 0, unfiled: 0 },
 		current: data.current === '' || data.current === undefined ? '' : String( data.current ),
 		expanded: loadExpanded(),
@@ -57,6 +62,7 @@
 	var $status;
 	var $search;
 	var $banner;
+	var $duplicates;
 
 	/* ---------- helpers ---------- */
 
@@ -265,8 +271,8 @@
 	 * @param {string} value   Folder value.
 	 */
 	function setLibraryFolder( library, value ) {
-		if ( 'large' === value ) {
-			// "post__in" keeps the order of the server: largest first.
+		if ( 'large' === value || 'expiring' === value ) {
+			// "post__in" keeps the order of the server: largest or earliest first.
 			library.props.set( { orderby: 'post__in', order: 'DESC' }, { silent: true } );
 			library.comparator = false;
 		} else if ( 'post__in' === library.props.get( 'orderby' ) ) {
@@ -326,6 +332,14 @@
 			} );
 			state.totals = response.totals || state.totals;
 			state.usageAudit = response.usage_audit || state.usageAudit;
+			var known = state.duplicates.length;
+			state.duplicates = response.duplicates || [];
+			if ( JSON.stringify( state.duplicates ) !== state.duplicatesDrawn ) {
+				renderDuplicates();
+			}
+			if ( state.duplicates.length > known ) {
+				announce( i18n.dupTitle + ': ' + state.duplicates.length );
+			}
 			if ( state.current && ! isTask( state.current ) && state.current.indexOf( 'view-' ) !== 0 && ! findFolder( state.current ) ) {
 				applyFilter( '' );
 			}
@@ -849,6 +863,83 @@
 			$text,
 			$( '<button type="button" class="button"></button>' ).text( i18n.showAll ).attr( 'data-open-task', '' )
 		);
+	}
+
+	/**
+	 * Uploads that were already in the library: the user decides what to keep.
+	 */
+	function renderDuplicates() {
+		if ( ! $duplicates ) {
+			return;
+		}
+		state.duplicatesDrawn = JSON.stringify( state.duplicates );
+		$duplicates.prop( 'hidden', ! state.duplicates.length ).empty();
+		if ( ! state.duplicates.length ) {
+			return;
+		}
+
+		// Keeps the keyboard position when the list is drawn again.
+		function focus() {
+			if ( ! $duplicates.prop( 'hidden' ) ) {
+				$duplicates.find( 'h2' ).trigger( 'focus' );
+			} else {
+				$tree.find( '.mlab-media-folder-name' ).first().trigger( 'focus' );
+			}
+		}
+		function dismiss( ids ) {
+			return api( '/duplicate-uploads', { method: 'DELETE', data: { ids: ids } } ).then( function ( response ) {
+				state.duplicates = response.duplicates;
+				renderDuplicates();
+				focus();
+			} );
+		}
+		function failed( error ) {
+			announce( errorMessage( error ), true );
+			renderDuplicates();
+		}
+		function button( label, run, name ) {
+			return $( '<button type="button" class="button"></button>' ).text( label ).attr( 'aria-label', name ? label + ': ' + name : null ).on( 'click', function () {
+				$duplicates.find( 'button' ).prop( 'disabled', true );
+				run().catch( failed );
+			} );
+		}
+
+		var $list = $( '<ul></ul>' );
+		state.duplicates.forEach( function ( item ) {
+			$( '<li></li>' ).append(
+				item.thumbnail ? $( '<img alt="" width="40" height="40">' ).attr( 'src', item.thumbnail ) : '',
+				$( '<span></span>' ).text( sprintf( i18n.dupRow, item.name, item.older_name, item.folder || i18n.unfiled ) ),
+				$( '<a class="button"></a>' ).text( i18n.dupShow ).attr( { href: data.itemUrl + item.older, 'aria-label': i18n.dupShow + ': ' + item.older_name } ),
+				item[ 'delete' ] ? button( i18n.dupDelete, function () {
+					// The new file may be in use by now: show what is known before asking.
+					return api( '/attachment/' + item.id ).then( function ( file ) {
+						if ( ! window.confirm( sprintf( i18n.dupConfirm, item.name ) + '\n\n' + ( file.usage || [] ).join( '\n' ) ) ) {
+							renderDuplicates();
+							focus();
+							return;
+						}
+						return wp.apiFetch( { path: '/wp/v2/media/' + item.id + '?force=true', method: 'DELETE' } )
+							.then( function () {
+								return dismiss( [ item.id ] );
+							} )
+							.then( function () {
+								$( document ).trigger( 'mlab-media-folder-changed' );
+							} );
+					} );
+				}, item.name ).addClass( 'mlab-media-folder-bulkbar-delete' ) : '',
+				button( i18n.dupKeep, function () {
+					return dismiss( [ item.id ] );
+				}, item.name )
+			).appendTo( $list );
+		} );
+		$duplicates.append( $( '<h2 tabindex="-1"></h2>' ).text( i18n.dupTitle + ' · ' + state.duplicates.length ), $list );
+		if ( state.duplicates.length > 1 ) {
+			$duplicates.append( button( i18n.dupKeepAll, function () {
+				return dismiss( state.duplicates.map( function ( item ) {
+					return item.id;
+				} ) );
+			} ) );
+		}
 	}
 
 	function buildSidebar() {
@@ -1530,6 +1621,19 @@
 		if ( data.features && data.features.ai_metadata && data.features.ai_metadata.available ) {
 			$ai = $( '<button type="button" class="button mlab-media-folder-bulkbar-ai"></button>' ).text( i18n.bulkAi );
 		}
+		var $rights = null;
+		if ( window.mlabMediaFolderRights ) {
+			$rights = $( '<button type="button" class="button"></button>' ).text( i18n.rights ).on( 'click', function () {
+				var selection = gridSelection();
+				var ids = selection ? selection.pluck( 'id' ).slice( 0, MAX_ASSIGN ) : [];
+				if ( ids.length ) {
+					window.mlabMediaFolderRights( ids, null, function ( response ) {
+						announce( sprintf( i18n.rightsSaved, response.saved ) + ( response.skipped ? ' ' + sprintf( i18n.skipped, response.skipped ) : '' ) );
+						reload();
+					} );
+				}
+			} );
+		}
 		var $cancel = $( '<button type="button" class="button"></button>' ).text( i18n.cancel );
 		var $move = $( '<select class="mlab-media-folder-bulkbar-move"></select>' ).attr( 'aria-label', i18n.moveSelected );
 		var moveSignature = '';
@@ -1538,6 +1642,9 @@
 		$bar.append( $count, $hint, $all, $move );
 		if ( $ai ) {
 			$bar.append( $ai );
+		}
+		if ( $rights ) {
+			$bar.append( $rights );
 		}
 		$bar.append( $actions, $cancel ).appendTo( $wrap );
 
@@ -1623,6 +1730,9 @@
 			$hint.prop( 'hidden', count > 0 );
 			fillMove();
 			$move.prop( 'disabled', ! count );
+			if ( $rights ) {
+				$rights.prop( 'disabled', ! count );
+			}
 			if ( $ai ) {
 				$ai.prop( 'disabled', ! count || ! data.aiReady ).attr( 'title', data.aiReady ? '' : i18n.aiNeedsKey );
 			}
@@ -1725,6 +1835,8 @@
 		} else {
 			$wrap.prepend( $banner );
 		}
+		$duplicates = $( '<div class="mlab-media-folder-banner mlab-media-folder-duplicates" role="region" hidden></div>' ).attr( 'aria-label', i18n.dupTitle ).insertBefore( $banner );
+		renderDuplicates();
 		$banner.on( 'click', '[data-open-task]', openTask );
 		$banner.on( 'click', '[data-describe]', function () {
 			window.mlabMediaFolderAlt( taskCount( 'noalt' ) );

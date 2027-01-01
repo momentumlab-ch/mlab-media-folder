@@ -48,6 +48,7 @@ final class Plugin {
 		add_action( 'init', array( $this, 'maybe_upgrade' ), 20 );
 		add_action( 'rest_api_init', array( new Rest_Controller(), 'register_routes' ) );
 		add_action( 'rest_api_init', array( new Alt_Queue(), 'register_routes' ) );
+		add_action( 'rest_api_init', array( new Media_Rights(), 'register_routes' ) );
 
 		( new Health() )->hooks();
 		( new Background_Audit() )->hooks();
@@ -62,6 +63,7 @@ final class Plugin {
 		( new Size_Rebuild() )->hooks();
 		( new Large_Files() )->hooks();
 		( new File_Replace() )->hooks();
+		( new Duplicate_Upload() )->hooks();
 		( new Upload_Naming() )->hooks();
 		( new Automation_Queue() )->hooks();
 

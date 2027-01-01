@@ -26,6 +26,13 @@
 				renumberViews();
 				$copy.find( 'input[type="text"]' ).first().trigger( 'focus' );
 			} )
+			.on( 'click', '.mlab-mf-structure-example', function () {
+				var $list = $( 'textarea[name="structure"]' );
+				if ( ! $.trim( $list.val() ) ) {
+					$list.val( $list.attr( 'data-example' ) );
+				}
+				$list.trigger( 'focus' );
+			} )
 			.on( 'click', '.mlab-mf-remove-view', function () {
 				var $rows = $( '.mlab-mf-dynamic-views .mlab-mf-rule-row' );
 				if ( 1 === $rows.length ) {

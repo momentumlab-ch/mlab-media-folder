@@ -267,6 +267,7 @@ final class Rest_Controller {
 				'folders'     => Folders::all(),
 				'totals'      => Folders::totals(),
 				'usage_audit' => Usage_Audit::status(),
+				'duplicates'  => Duplicate_Upload::pending(),
 			)
 		);
 	}
@@ -390,6 +391,7 @@ final class Rest_Controller {
 					'no_alt'    => Alt_Queue::is_missing( $id ),
 				),
 				'decorative'  => (bool) get_post_meta( $id, Alt_Queue::DECORATIVE_META, true ),
+				'rights'      => Features::available( 'media_rights' ) ? Media_Rights::get( $id ) : null,
 				'replace'     => File_Replace::accepts( $id ),
 				'ai'          => array(
 					'available' => Features::available( 'ai_metadata' ),

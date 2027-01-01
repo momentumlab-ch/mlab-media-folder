@@ -233,7 +233,7 @@ final class Folders {
 	 * "duplicate" and "missing" views list the entries the library hides, so
 	 * they count those entries.
 	 *
-	 * @return array{all:int, entries:int, recent:int, unfiled:int, noalt:int, unattached:int, large:int, duplicate:int, missing:int}
+	 * @return array{all:int, entries:int, recent:int, unfiled:int, noalt:int, unattached:int, large:int, expiring:int, duplicate:int, missing:int}
 	 */
 	public static function totals() {
 		global $wpdb;
@@ -266,6 +266,7 @@ final class Folders {
 			'noalt'      => self::count_visible( '', Alt_Queue::missing_sql() ),
 			'large'      => self::count_visible( '', $large ),
 			'unattached' => self::count_visible( '', 'AND p.post_parent = 0' ),
+			'expiring'   => Features::available( 'media_rights' ) ? self::count_visible( '', Media_Rights::expiring_sql() ) : 0,
 			'duplicate'  => count( $health['duplicate'] ),
 			'missing'    => count( $health['missing'] ),
 		);

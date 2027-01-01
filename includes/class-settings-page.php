@@ -23,6 +23,7 @@ final class Settings_Page {
 		add_action( 'admin_menu', array( $this, 'menu' ) );
 		add_action( 'admin_post_mlab_media_folder_save_settings', array( $this, 'save' ) );
 		add_action( 'admin_post_mlab_media_folder_migrate', array( $this, 'migrate' ) );
+		add_action( 'admin_post_mlab_media_folder_structure', array( $this, 'import_structure' ) );
 		add_action( 'admin_post_mlab_media_folder_export', array( $this, 'export' ) );
 		add_action( 'admin_post_mlab_media_folder_bulk_optimize', array( $this, 'bulk_optimize' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'assets' ) );
@@ -130,11 +131,12 @@ final class Settings_Page {
 			$folder_id = (int) $folder['id'];
 			$rules     = Folder_Permissions::get( $folder_id );
 			$folders[] = array(
-				'source_id' => $folder_id,
-				'name'      => (string) $folder['name'],
-				'parent_id' => (int) $folder['parent'],
-				'color'     => (string) $rules['color'],
-				'roles'     => array_values( $rules['roles'] ),
+				'source_id'  => $folder_id,
+				'name'       => (string) $folder['name'],
+				'parent_id'  => (int) $folder['parent'],
+				'color'      => (string) $rules['color'],
+				'roles'      => array_values( $rules['roles'] ),
+				'restricted' => (bool) ( $rules['roles'] || $rules['users'] ),
 			);
 		}
 
@@ -151,6 +153,60 @@ final class Settings_Page {
 		header( 'Content-Disposition: attachment; filename="mlab-media-folder-' . gmdate( 'Ymd-His' ) . '.json"' );
 		echo wp_json_encode( $payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON response with explicit content type.
 		exit;
+	}
+
+	/**
+	 * Create folders from a list or an export file.
+	 */
+	public function import_structure(): void {
+		if ( ! current_user_can( Plugin::settings_capability() ) ) {
+			wp_die( esc_html__( 'You are not allowed to change Media Folder settings.', 'mlab-media-folder' ), '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( 'mlab_media_folder_structure' );
+
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Every folder name is sanitized by Folders::sanitize_name().
+		$text = isset( $_POST['structure'] ) ? (string) wp_unslash( $_POST['structure'] ) : '';
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Path written by PHP, checked with is_uploaded_file().
+		$file = isset( $_FILES['structure_file']['tmp_name'] ) ? (string) $_FILES['structure_file']['tmp_name'] : '';
+		if ( '' !== $file && is_uploaded_file( $file ) ) {
+			$text = (string) file_get_contents( $file, false, null, 0, Structure_Import::MAX_BYTES ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		}
+		$rows = Structure_Import::parse( wp_check_invalid_utf8( $text, true ) );
+		set_transient( 'mlab_mf_structure_' . get_current_user_id(), is_wp_error( $rows ) ? array( 'error' => $rows->get_error_message() ) : Structure_Import::run( $rows ), MINUTE_IN_SECONDS );
+		wp_safe_redirect( admin_url( 'upload.php?page=' . self::SLUG . '#mlab-mf-structure' ) );
+		exit;
+	}
+
+	/**
+	 * Result of the last structure import, shown once.
+	 */
+	private static function structure_result(): void {
+		$key    = 'mlab_mf_structure_' . get_current_user_id();
+		$result = get_transient( $key );
+		if ( ! is_array( $result ) ) {
+			return;
+		}
+		delete_transient( $key );
+		$lines = array();
+		if ( isset( $result['error'] ) ) {
+			$lines[] = 'Media Folder: ' . $result['error'];
+		} else {
+			/* translators: 1: created folders, 2: folders that existed before. */
+			$lines[] = sprintf( __( '%1$d folders created, %2$d already existed.', 'mlab-media-folder' ), $result['created'], $result['existing'] );
+			if ( $result['failed'] ) {
+				/* translators: %s: folder names. */
+				$lines[] = sprintf( __( 'Not created: %s', 'mlab-media-folder' ), implode( ', ', $result['failed'] ) );
+			}
+			if ( $result['open'] ) {
+				/* translators: %s: folder names. */
+				$lines[] = sprintf( __( 'Access was restricted in the export, but not here. Please set the folder permissions: %s', 'mlab-media-folder' ), implode( ', ', $result['open'] ) );
+			}
+			if ( $result['unknown'] ) {
+				$lines[] = __( 'This export comes from an older version and does not say which folders were restricted to individual people. Please check the folder permissions.', 'mlab-media-folder' );
+			}
+		}
+		$good = ! isset( $result['error'] ) && ! $result['failed'] && ! $result['open'] && ! $result['unknown'];
+		echo '<div class="notice ' . ( $good ? 'notice-success' : 'notice-warning' ) . ' inline mlab-mf-own-notice"><p>' . implode( '<br>', array_map( 'esc_html', $lines ) ) . '</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Every line is escaped.
 	}
 
 	/**
@@ -460,6 +516,24 @@ final class Settings_Page {
 						</div>
 					</section>
 
+					<section class="mlab-mf-card mlab-mf-card-wide" id="mlab-mf-structure">
+						<div class="mlab-mf-card-heading"><div><span class="mlab-mf-kicker"><?php esc_html_e( 'Tools', 'mlab-media-folder' ); ?></span><h2><?php esc_html_e( 'Create folder structure', 'mlab-media-folder' ); ?></h2></div></div>
+						<?php self::structure_result(); ?>
+						<p><?php esc_html_e( 'One folder per line, subfolders indented. Existing folders stay as they are.', 'mlab-media-folder' ); ?></p>
+						<div class="mlab-mf-two">
+							<label class="mlab-mf-field"><span><?php esc_html_e( 'Folder list', 'mlab-media-folder' ); ?></span>
+								<textarea form="mlab-mf-structure-form" name="structure" rows="9" data-example="<?php echo esc_attr( __( "Logo\nTeam\nProducts\n  Product photos\n  Data sheets\nReferences\nBlog\nDocuments", 'mlab-media-folder' ) ); ?>"></textarea>
+							</label>
+							<label class="mlab-mf-field"><span><?php esc_html_e( 'Or export file of another website (JSON)', 'mlab-media-folder' ); ?></span>
+								<input form="mlab-mf-structure-form" type="file" name="structure_file" accept=".json,application/json">
+							</label>
+						</div>
+						<p>
+							<button type="submit" form="mlab-mf-structure-form" class="button button-primary"><?php esc_html_e( 'Create folders', 'mlab-media-folder' ); ?></button>
+							<button type="button" class="button mlab-mf-structure-example"><?php esc_html_e( 'Insert example', 'mlab-media-folder' ); ?></button>
+						</p>
+					</section>
+
 					<section class="mlab-mf-card mlab-mf-card-wide">
 						<div class="mlab-mf-card-heading"><div><span class="mlab-mf-kicker"><?php esc_html_e( 'Tools', 'mlab-media-folder' ); ?></span><h2><?php esc_html_e( 'Import / Migration', 'mlab-media-folder' ); ?></h2></div></div>
 						<p><?php esc_html_e( 'Copy folder structures into Media Folder without deleting or modifying the source plugin data.', 'mlab-media-folder' ); ?></p>
@@ -562,6 +636,10 @@ final class Settings_Page {
 				</div>
 
 				<p class="submit"><button type="submit" class="button button-primary button-large"><?php esc_html_e( 'Save settings', 'mlab-media-folder' ); ?></button></p>
+			</form>
+			<form id="mlab-mf-structure-form" method="post" enctype="multipart/form-data" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="mlab_media_folder_structure">
+				<?php wp_nonce_field( 'mlab_media_folder_structure', '_wpnonce', true ); ?>
 			</form>
 		</div>
 		<?php
