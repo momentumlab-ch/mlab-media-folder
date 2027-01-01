@@ -68,6 +68,10 @@ jobs:
           grep -qx 'mlab-media-folder/includes/class-background-audit.php' archive-files.txt
           grep -qx 'mlab-media-folder/includes/class-content-audit.php' archive-files.txt
           grep -qx 'mlab-media-folder/includes/class-usage-audit.php' archive-files.txt
+          grep -qx 'mlab-media-folder/includes/class-usage-index.php' archive-files.txt
+          grep -qx 'mlab-media-folder/includes/class-usage-parser.php' archive-files.txt
+          grep -qx 'mlab-media-folder/includes/class-safe-delete.php' archive-files.txt
+          grep -qx 'mlab-media-folder/assets/js/safe-delete.js' archive-files.txt
           grep -qx 'mlab-media-folder/includes/class-features.php' archive-files.txt
           grep -qx 'mlab-media-folder/includes/class-ai.php' archive-files.txt
           grep -qx 'mlab-media-folder/includes/class-image-optimization.php' archive-files.txt

@@ -54,6 +54,7 @@ final class Plugin {
 		( new Background_Audit() )->hooks();
 		( new Content_Audit() )->hooks();
 		( new Usage_Audit() )->hooks();
+		( new Safe_Delete() )->hooks();
 		( new Migration_Job() )->hooks();
 		( new Query() )->hooks();
 		( new Access_Guard() )->hooks();

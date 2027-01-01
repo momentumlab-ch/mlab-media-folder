@@ -108,7 +108,6 @@ final class Admin {
 			'maxAssign'    => Folders::MAX_ASSIGN,
 			'folders'      => Folders::flattened_tree(),
 			'dynamicViews' => Dynamic_Views::all(),
-			'usageAudit'   => Usage_Audit::status(),
 			'totals'       => Folders::totals(),
 			'duplicates'   => Duplicate_Upload::pending(),
 			'i18n'         => array(
@@ -149,8 +148,6 @@ final class Admin {
 				'todo'            => __( 'Smart Views', 'mlab-media-folder' ),
 				'savedViews'      => __( 'Saved Views', 'mlab-media-folder' ),
 				'noAlt'           => __( 'No alt text', 'mlab-media-folder' ),
-				'unused'          => __( 'Potentially unused', 'mlab-media-folder' ),
-				'usageScanning'   => __( 'Usage audit running…', 'mlab-media-folder' ),
 				'large'           => __( 'Large files', 'mlab-media-folder' ),
 				/* translators: %d: number of files. */
 				'nextLarge'       => __( 'Check %d large files that slow down your website.', 'mlab-media-folder' ),
@@ -177,8 +174,6 @@ final class Admin {
 				'dupRow'          => __( '"%1$s" has the same content as "%2$s" (%3$s).', 'mlab-media-folder' ),
 				'dupShow'         => __( 'Show existing', 'mlab-media-folder' ),
 				'dupDelete'       => __( 'Delete new upload', 'mlab-media-folder' ),
-				/* translators: %s: file name. */
-				'dupConfirm'      => __( 'Permanently delete the new upload "%s"? The existing file stays.', 'mlab-media-folder' ),
 				'dupKeep'         => __( 'Keep both', 'mlab-media-folder' ),
 				'dupKeepAll'      => __( 'Keep all', 'mlab-media-folder' ),
 				'describe'        => __( 'Describe images one by one', 'mlab-media-folder' ),
@@ -205,8 +200,6 @@ final class Admin {
 				/* translators: %d: number of images. */
 				'nextNoAlt'       => __( 'Describe %d images.', 'mlab-media-folder' ),
 				/* translators: %d: number of files. */
-				'nextUnused'      => __( 'Review %d files that appear unused after the background usage audit.', 'mlab-media-folder' ),
-				/* translators: %d: number of files. */
 				'nextUnattached'  => __( 'Review %d files that are not in a page.', 'mlab-media-folder' ),
 				'foundLabel'      => __( 'Found', 'mlab-media-folder' ),
 				'doLabel'         => __( 'What to do', 'mlab-media-folder' ),
@@ -216,8 +209,6 @@ final class Admin {
 				'doUnfiled'       => __( 'Drag them onto a folder, or select them (Bulk select) and use "Move to…".', 'mlab-media-folder' ),
 				'foundNoAlt'      => __( 'Images whose alternative text is empty. Screen readers and search engines depend on it.', 'mlab-media-folder' ),
 				'doNoAlt'         => __( 'Describe the images one by one. Mark purely decorative images as decoration.', 'mlab-media-folder' ),
-				'foundUnused'     => __( 'Files with no attachment parent and no reference found by the completed background usage audit. This is intentionally conservative.', 'mlab-media-folder' ),
-				'doUnused'        => __( 'Review before deleting. External URLs, custom fields or plugin-specific references may not be detectable.', 'mlab-media-folder' ),
 				'foundUnattached' => __( 'Files that were not uploaded from a page or post. Some of them may be unused.', 'mlab-media-folder' ),
 				'doUnattached'    => __( 'Check each file: delete it if you do not need it, otherwise move it to a folder.', 'mlab-media-folder' ),
 				'taskEmpty'       => __( 'Nothing to do here. Well done.', 'mlab-media-folder' ),
@@ -264,10 +255,11 @@ final class Admin {
 		if ( 'upload.php' !== $hook_suffix || ! current_user_can( Plugin::use_capability() ) ) {
 			return;
 		}
-		$data            = $this->script_data();
-		$mode            = get_user_option( 'media_library_mode', get_current_user_id() );
-		$data['mode']    = 'list' === $mode ? 'list' : 'grid';
-		$data['itemUrl'] = admin_url( 'upload.php?mode=grid&item=' );
+		$data               = $this->script_data();
+		$mode               = get_user_option( 'media_library_mode', get_current_user_id() );
+		$data['mode']       = 'list' === $mode ? 'list' : 'grid';
+		$data['mediaTrash'] = Safe_Delete::trash_active();
+		$data['itemUrl']    = admin_url( 'upload.php?mode=grid&item=' );
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only view switch.
 		if ( isset( $_GET['mode'] ) && in_array( $_GET['mode'], array( 'grid', 'list' ), true ) ) {
 			$data['mode'] = sanitize_key( $_GET['mode'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -563,7 +555,7 @@ final class Admin {
 	}
 
 	/**
-	 * Where a file was uploaded to and where it is the featured image.
+	 * Where a file was uploaded to and where it is used.
 	 *
 	 * @param \WP_Post $post Attachment.
 	 * @return string[] HTML rows (already escaped).
@@ -578,19 +570,21 @@ final class Admin {
 			$rows[] = esc_html__( 'Not uploaded to a page or post', 'mlab-media-folder' );
 		}
 
-		$featured = get_posts(
-			array(
-				'post_type'        => 'any',
-				'post_status'      => 'any',
-				'numberposts'      => 3,
-				'meta_key'         => '_thumbnail_id', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
-				'meta_value'       => (int) $post->ID, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
-				'suppress_filters' => true,
-			)
-		);
-		if ( $featured ) {
-			$links  = array_map( array( $this, 'post_link' ), $featured );
-			$rows[] = esc_html__( 'Featured image of', 'mlab-media-folder' ) . ': ' . implode( ', ', $links );
+		$file  = Usage_Index::places( array( (int) $post->ID ), 5 )[ (int) $post->ID ];
+		$links = array();
+		foreach ( array_filter( array_map( array( Usage_Index::class, 'describe' ), $file['places'] ) ) as $place ) {
+			$links[] = $place['url']
+				? '<a href="' . esc_url( $place['url'] ) . '" target="_blank" rel="noopener">' . esc_html( $place['label'] ) . '</a>'
+				: esc_html( $place['label'] );
+		}
+		if ( $file['total'] > 5 ) {
+			/* translators: %d: number of further places. */
+			$links[] = esc_html( sprintf( __( 'and %d more', 'mlab-media-folder' ), $file['total'] - 5 ) );
+		}
+		if ( $links ) {
+			$rows[] = esc_html__( 'Used in', 'mlab-media-folder' ) . ': ' . implode( ', ', $links );
+		} elseif ( Usage_Audit::status()['complete'] ) {
+			$rows[] = esc_html__( 'No known usage.', 'mlab-media-folder' );
 		}
 		return $rows;
 	}

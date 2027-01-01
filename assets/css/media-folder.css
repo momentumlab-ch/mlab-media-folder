@@ -1459,3 +1459,20 @@ body.mlab-mf-inspector-open #wpbody-content{padding-right:0!important}
 .mlab-media-folder-duplicates li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;padding:8px 0;border-top:1px solid var(--mlab-line)}
 .mlab-media-folder-duplicates li img{border-radius:6px;object-fit:cover}
 .mlab-media-folder-duplicates li span{flex:1 1 calc(100% - 48px);min-width:0;overflow-wrap:anywhere}
+
+/* ---------- 3.5 delete preview ---------- */
+.mlab-mf-delete{width:min(560px,calc(100vw - 32px))}
+.mlab-mf-delete .mlab-mf-alt-head h2{flex:1;outline:0}
+.mlab-mf-delete .mlab-mf-alt-body{display:block;overflow-wrap:anywhere}
+.mlab-mf-delete .mlab-mf-alt-body>p{margin:0 0 12px;font-size:14px}
+.mlab-mf-delete .spinner{float:none;margin:0 8px 0 0}
+.mlab-mf-delete-used{margin-bottom:14px;padding:12px 14px;border:1px solid #fda29b;border-radius:12px;background:#fffbfa}
+.mlab-mf-delete-used>p{margin:0 0 8px;color:#b42318;font-size:14px}
+.mlab-mf-delete-files{max-height:38vh;margin:0;overflow:auto}
+.mlab-mf-delete-files>li{display:flex;gap:10px;margin:0;padding:8px 0;border-top:1px solid #fee4e2}
+.mlab-mf-delete-files>li:first-child{border-top:0}
+.mlab-mf-delete-files img{flex:none;border-radius:6px;object-fit:cover}
+.mlab-mf-delete-files ul{margin:4px 0 0}
+.mlab-mf-delete-files ul li{margin:2px 0}
+.mlab-mf-delete-warning{padding:10px 12px;border-radius:10px;background:#fffaeb;color:#93370d}
+.mlab-mf-delete .mlab-mf-delete-go{border-color:#d92d20;color:#b42318}
