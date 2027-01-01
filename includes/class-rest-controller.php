@@ -264,10 +264,9 @@ final class Rest_Controller {
 	public function list_folders() {
 		return rest_ensure_response(
 			array(
-				'folders'     => Folders::all(),
-				'totals'      => Folders::totals(),
-				'usage_audit' => Usage_Audit::status(),
-				'duplicates'  => Duplicate_Upload::pending(),
+				'folders'    => Folders::all(),
+				'totals'     => Folders::totals(),
+				'duplicates' => Duplicate_Upload::pending(),
 			)
 		);
 	}
@@ -422,30 +421,18 @@ final class Rest_Controller {
 			);
 		}
 
-		$featured = get_posts(
-			array(
-				'post_type'        => 'any',
-				'post_status'      => 'any',
-				'numberposts'      => 3,
-				'meta_key'         => '_thumbnail_id', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
-				'meta_value'       => (int) $post->ID, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
-				'suppress_filters' => true,
-			)
-		);
-		foreach ( $featured as $featured_post ) {
-			$rows[] = sprintf(
-				/* translators: %s: post title. */
-				__( 'Featured image of: %s', 'mlab-media-folder' ),
-				get_the_title( $featured_post ) ? get_the_title( $featured_post ) : __( '(no title)', 'mlab-media-folder' )
-			);
+		$file = Usage_Index::places( array( (int) $post->ID ), 5 )[ (int) $post->ID ];
+		foreach ( array_filter( array_map( array( Usage_Index::class, 'describe' ), $file['places'] ) ) as $place ) {
+			$rows[] = $place['label'];
 		}
-
-		if ( array_intersect( Folders::all_of_attachment( (int) $post->ID ), Usage_Audit::gallery_folders() ) ) {
-			$rows[] = __( 'The folder of this file is shown as a folder gallery.', 'mlab-media-folder' );
+		if ( $file['total'] > 5 ) {
+			/* translators: %d: number of further places. */
+			$rows[] = sprintf( __( 'and %d more', 'mlab-media-folder' ), $file['total'] - 5 );
 		}
-
-		if ( ! $rows ) {
-			$rows[] = __( 'No direct usage found. Page builders, links and theme settings are not checked.', 'mlab-media-folder' );
+		if ( ! Usage_Audit::status()['complete'] ) {
+			$rows[] = __( 'The website is still being checked. More places may appear.', 'mlab-media-folder' );
+		} elseif ( ! $file['total'] ) {
+			$rows[] = __( 'No known usage.', 'mlab-media-folder' );
 		}
 
 		return $rows;

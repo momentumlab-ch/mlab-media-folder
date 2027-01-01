@@ -82,6 +82,9 @@ final class Settings_Page {
 
 		Automation_Settings::save( $automation );
 		Optimization_Settings::save( $optimization );
+		if ( isset( $_POST['media_trash_shown'] ) ) {
+			update_option( Safe_Delete::TRASH_OPTION, empty( $_POST['media_trash'] ) ? '0' : '1', true );
+		}
 
 		if ( Features::available( 'dynamic_views' ) ) {
 			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Dynamic_Views::replace normalizes every row.
@@ -403,6 +406,23 @@ final class Settings_Page {
 							<div class="mlab-mf-preview"><span><?php esc_html_e( 'Preview', 'mlab-media-folder' ); ?></span><code><?php echo esc_html( Naming::preview( (string) $automation['naming_pattern'] ) ); ?></code></div>
 							<label class="mlab-mf-check"><input type="checkbox" name="automation[naming_enabled]" value="1" <?php checked( ! empty( $automation['naming_enabled'] ) ); ?>> <?php esc_html_e( 'Use naming rule for new uploads after the upload-safe workflow is enabled', 'mlab-media-folder' ); ?></label>
 						</div>
+					</section>
+
+					<section class="mlab-mf-card">
+						<div class="mlab-mf-card-heading"><div><span class="mlab-mf-kicker"><?php esc_html_e( 'Safety', 'mlab-media-folder' ); ?></span><h2><?php esc_html_e( 'Deleting files', 'mlab-media-folder' ); ?></h2></div></div>
+						<p><?php esc_html_e( 'Before a file is deleted, Media Folder shows where it is used.', 'mlab-media-folder' ); ?></p>
+						<?php if ( ! Safe_Delete::trash_is_core() && EMPTY_TRASH_DAYS ) : ?>
+							<input type="hidden" name="media_trash_shown" value="1">
+							<label class="mlab-mf-switch"><input type="checkbox" name="media_trash" value="1" <?php checked( Safe_Delete::trash_wanted() ); ?>><span></span><?php esc_html_e( 'Move deleted files to the trash first', 'mlab-media-folder' ); ?></label>
+							<p class="description">
+								<?php
+								/* translators: %d: number of days. */
+								echo esc_html( sprintf( __( 'Files can be restored for %d days. Without the trash, WordPress deletes them immediately and permanently.', 'mlab-media-folder' ), (int) EMPTY_TRASH_DAYS ) );
+								?>
+							</p>
+						<?php else : ?>
+							<p><?php esc_html_e( 'The media trash is set in wp-config.php.', 'mlab-media-folder' ); ?></p>
+						<?php endif; ?>
 					</section>
 
 					<section class="mlab-mf-card">

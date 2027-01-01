@@ -32,7 +32,6 @@
 	TASKS.recent = { total: 'recent', label: 'recent', icon: 'dashicons-clock', next: 'nextRecent', found: 'foundRecent', todo: 'doRecent' };
 	TASKS[ data.unfiled ] = { total: 'unfiled', label: 'unfiled', icon: 'dashicons-portfolio', next: 'nextUnfiled', found: 'foundUnfiled', todo: 'doUnfiled' };
 	TASKS.noalt = { total: 'noalt', label: 'noAlt', icon: 'dashicons-universal-access-alt', next: 'nextNoAlt', found: 'foundNoAlt', todo: 'doNoAlt' };
-	TASKS.unused = { total: 'unused', label: 'unused', icon: 'dashicons-hidden', next: 'nextUnused', found: 'foundUnused', todo: 'doUnused' };
 	TASKS.unattached = { total: 'unattached', label: 'unattached', icon: 'dashicons-admin-page', next: 'nextUnattached', found: 'foundUnattached', todo: 'doUnattached' };
 	TASKS.large = { total: 'large', label: 'large', icon: 'dashicons-chart-bar', next: 'nextLarge', found: 'foundLarge', todo: 'doLarge' };
 	TASKS.expiring = { total: 'expiring', label: 'expiring', icon: 'dashicons-calendar-alt', next: 'nextExpiring', found: 'foundExpiring', todo: 'doExpiring' };
@@ -46,7 +45,6 @@
 	var state = {
 		folders: data.folders || [],
 		dynamicViews: data.dynamicViews || [],
-		usageAudit: data.usageAudit || { complete: false },
 		duplicates: data.duplicates || [],
 		totals: data.totals || { all: 0, unfiled: 0 },
 		current: data.current === '' || data.current === undefined ? '' : String( data.current ),
@@ -331,7 +329,6 @@
 				};
 			} );
 			state.totals = response.totals || state.totals;
-			state.usageAudit = response.usage_audit || state.usageAudit;
 			var known = state.duplicates.length;
 			state.duplicates = response.duplicates || [];
 			if ( JSON.stringify( state.duplicates ) !== state.duplicatesDrawn ) {
@@ -797,9 +794,8 @@
 		var $tasks = $( '<ul class="mlab-media-folder-fixed mlab-media-folder-tasks"></ul>' );
 		TASK_ORDER.forEach( function ( id ) {
 			var count = taskCount( id );
-			var scanning = 'unused' === id && ! state.usageAudit.complete;
 			$( '<li class="mlab-media-folder-item"></li>' )
-				.append( makeRow( { target: id, label: i18n[ TASKS[ id ].label ], count: scanning ? '…' : count, done: ! scanning && 0 === count, icon: TASKS[ id ].icon, current: id === state.current } ) )
+				.append( makeRow( { target: id, label: i18n[ TASKS[ id ].label ], count: count, done: 0 === count, icon: TASKS[ id ].icon, current: id === state.current } ) )
 				.appendTo( $tasks );
 		} );
 		$tree.append( section( i18n.todo ), $tasks );
@@ -845,13 +841,10 @@
 			return;
 		}
 		var count = taskCount( state.current );
-		var scanning = 'unused' === state.current && ! state.usageAudit.complete;
 		var $text = $( '<div class="mlab-media-folder-banner-text"></div>' ).append(
 			$( '<h2></h2>' ).text( i18n[ task.label ] + ' · ' + count )
 		);
-		if ( scanning ) {
-			$text.append( $( '<p></p>' ).text( i18n.usageScanning ) );
-		} else if ( count ) {
+		if ( count ) {
 			$text.append(
 				$( '<p></p>' ).append( $( '<strong></strong>' ).text( i18n.foundLabel + ': ' ), document.createTextNode( i18n[ task.found ] ) ),
 				$( '<p></p>' ).append( $( '<strong></strong>' ).text( i18n.doLabel + ': ' ), document.createTextNode( i18n[ task.todo ] ) )
@@ -914,20 +907,28 @@
 				$( '<span></span>' ).text( sprintf( i18n.dupRow, item.name, item.older_name, item.folder || i18n.unfiled ) ),
 				$( '<a class="button"></a>' ).text( i18n.dupShow ).attr( { href: data.itemUrl + item.older, 'aria-label': i18n.dupShow + ': ' + item.older_name } ),
 				item[ 'delete' ] ? button( i18n.dupDelete, function () {
-					// The new file may be in use by now: show what is known before asking.
-					return api( '/attachment/' + item.id ).then( function ( file ) {
-						if ( ! window.confirm( sprintf( i18n.dupConfirm, item.name ) + '\n\n' + ( file.usage || [] ).join( '\n' ) ) ) {
-							renderDuplicates();
-							focus();
-							return;
-						}
-						return wp.apiFetch( { path: '/wp/v2/media/' + item.id + '?force=true', method: 'DELETE' } )
-							.then( function () {
-								return dismiss( [ item.id ] );
-							} )
-							.then( function () {
-								$( document ).trigger( 'mlab-media-folder-changed' );
-							} );
+					// The new file may be in use by now: the delete preview shows it.
+					return new Promise( function ( resolve, reject ) {
+						window.mlabMediaFolderDelete( {
+							ids: [ item.id ],
+							final: ! data.mediaTrash,
+							cancel: function () {
+								renderDuplicates();
+								focus();
+								resolve();
+							},
+							run: function () {
+								wp.apiFetch( { path: '/wp/v2/media/' + item.id + ( data.mediaTrash ? '' : '?force=true' ), method: 'DELETE' } )
+									.then( function () {
+										return dismiss( [ item.id ] );
+									} )
+									.then( function () {
+										$( document ).trigger( 'mlab-media-folder-changed' );
+										resolve();
+									} )
+									.catch( reject );
+							},
+						} );
 					} );
 				}, item.name ).addClass( 'mlab-media-folder-bulkbar-delete' ) : '',
 				button( i18n.dupKeep, function () {
@@ -1758,7 +1759,8 @@
 					.text( $.trim( $( core ).text() ) )
 					.prop( 'disabled', ! count )
 					.on( 'click', function () {
-						$( core ).trigger( 'click' );
+						// A real click, so the delete preview comes first.
+						core.click();
 					} )
 					.appendTo( $actions );
 			} );

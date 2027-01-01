@@ -1,5 +1,22 @@
 # Changelog
 
+## [3.5.0] - 2027-01-01
+
+### Added
+- Delete preview. All delete buttons of the media library, the list view and the media window first show where a file is used, with links. For a selection, only the files without a known usage can be deleted. WordPress still deletes the files with its own rights and checks.
+- Usage index for blocks, classic content, Elementor, Divi, shortcodes, featured images, WooCommerce galleries and downloads, ACF fields, terms, user profiles, menus, widgets, logo, icon and theme settings. It recognises IDs and addresses, including generated sizes, scaled and edited images. Known places are checked again right before a delete; on websites with up to 2000 posts all content is searched once more.
+- Media trash, on by default. Files deleted by hand go to the trash in the grid, the list view, the media window and the REST API. Deletes by other plugins stay as they are. Setting under "Deleting files"; with `MEDIA_TRASH` in `wp-config.php` WordPress does the same itself.
+- Final deletes of files in use need the confirmation of the dialog, also in the REST API (409). The automatic emptying of the trash keeps them. Filter `mlab_media_folder_protect_used_files`.
+- Filters `mlab_media_folder_usage_ids` and `mlab_media_folder_usage_ignored_post_types`.
+
+### Changed
+- The usage check reads only what changed instead of the whole website after each upload or saved page. It repeats the full check every 30 days.
+- The Inspector and the "Origin" field list all known places.
+- The plugin has one own table, `mlab_mf_usage`. It is removed together with the plugin.
+
+### Removed
+- The code of the withdrawn view "Potentially unused".
+
 ## [3.4.0] - 2027-01-01
 
 ### Added

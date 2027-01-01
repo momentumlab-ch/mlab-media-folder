@@ -6,7 +6,7 @@ Ordner für die WordPress-Mediathek: Ordnerbaum, Drag & Drop, Upload direkt in d
 
 | | |
 |---|---|
-| Aktuelle Version | 3.4.0 |
+| Aktuelle Version | 3.5.0 |
 | WordPress | ab 6.5, getestet bis 7.1.3 |
 | PHP | ab 8.0 |
 | Lizenz | GPL-2.0-or-later |
@@ -17,7 +17,7 @@ Ordner für die WordPress-Mediathek: Ordnerbaum, Drag & Drop, Upload direkt in d
 Version 3.0 erweitert die bestehende Mediathek, ohne die 2.x-Ordner- und Media-Health-Workflows zu ersetzen.
 
 - **Workspace:** globale Suche über Dateien und Ordner, optionaler Inspector rechts, Mobile-Drawer für Ordner und Inspector als Bottom Sheet.
-- **Smart Views:** «Neue Uploads», «Potenziell ungenutzt», «Ohne Ordner», «Ohne Alternativtext», «Nicht in einer Seite», «Doppelt» und «Datei fehlt».
+- **Smart Views:** «Neue Uploads», «Ohne Ordner», «Ohne Alternativtext», «Nicht in einer Seite», «Doppelt» und «Datei fehlt».
 - **Free bleibt stark:** alle bestehenden 2.x-Funktionen, Global Search, Inspector, Migration, Mobile Workspace und Basis-WebP-Optimierung bleiben ohne Pro-Lizenz nutzbar.
 - **Pro:** AI-Metadaten, Glossar, Naming Rules, Ordnerrechte, Ordnerfarben/-duplizieren, gespeicherte Dynamic Views, AVIF/Privacy, Bulk-AI und erweiterte Automation.
 - **BYOK:** jeder Kunde nutzt seinen eigenen OpenAI-API-Key. Der Key wird lokal verschlüsselt gespeichert oder kann über `MLAB_MEDIA_FOLDER_OPENAI_API_KEY` in `wp-config.php` gesetzt werden.
@@ -32,7 +32,7 @@ MomentumLab Core entsperrt Pro über den License-Server-Entitlement-Slug `mlab-m
 
 **Ordnerbaum.** Neben der Mediathek (Raster- und Listenansicht) erscheint eine Ordner-Leiste mit verschachtelten Ordnern und der Anzahl Dateien pro Ordner. Dazu kommen die Ansichten «Alle Dateien» und «Ohne Ordner».
 
-**Smart Views.** «Neue Uploads» zeigt die letzten sieben Tage. «Potenziell ungenutzt» erscheint erst nach einer vollständigen konservativen Hintergrundprüfung und ist ausdrücklich nur ein Prüfhinweis. Die bestehenden Ansichten für Ordner, Alternativtext, Verwendung, Duplikate und fehlende Dateien bleiben erhalten.
+**Smart Views.** «Neue Uploads» zeigt die letzten sieben Tage. Die bestehenden Ansichten für Ordner, Alternativtext, Verwendung, Duplikate und fehlende Dateien bleiben erhalten.
 
 **Bilder nacheinander beschreiben.** Ein Bild, ein Textfeld, «Speichern und weiter». Zierbilder lassen sich als Dekoration markieren und verschwinden aus «Ohne Alternativtext».
 
@@ -43,6 +43,8 @@ MomentumLab Core entsperrt Pro über den License-Server-Entitlement-Slug `mlab-m
 **Bildrechte (Pro).** Quelle, Lizenz und «Nutzbar bis» pro Datei, auch für mehrere Dateien auf einmal. «Rechte laufen ab» zeigt Dateien 30 Tage vor dem Datum. Gelöscht oder ausgeblendet wird nichts.
 
 **Doppelter Upload.** Ist eine hochgeladene Datei schon in der Mediathek, erscheint dort ein Hinweis mit der Wahl, welche bleibt. Der Upload wird nie blockiert.
+
+**Sicher löschen.** Vor dem Löschen zeigt ein Dialog, wo eine Datei verwendet wird: in Seiten und Beiträgen (Blöcke, Elementor, Divi, Shortcodes), als Beitragsbild, in Produkten, eigenen Feldern (ACF), Kategorien, Menüs, Widgets, Logo und Theme-Einstellungen. Gelöschtes kommt zuerst in den Papierkorb (abschaltbar in den Einstellungen). Dateien mit bekannter Verwendung werden auch beim automatischen Leeren des Papierkorbs nicht endgültig gelöscht. Nicht erkennbar sind Slider und Formulare mit eigenem Speicher, Theme-Dateien und Links von anderen Websites. Eine Galerie-Kurzform (`[gallery]`) und die Ordner-Galerie zeigen Dateien im Papierkorb nicht mehr an.
 
 **Ordnerstruktur anlegen.** In den Einstellungen aus einer eingerückten Liste oder aus der Exportdatei einer anderen Website. Bestehende Ordner werden weiterverwendet.
 
@@ -122,7 +124,7 @@ uninstall.php              Aufräumen beim Löschen
 
 ## Technik
 
-- Ordner sind eine private, hierarchische Taxonomie `mlab_media_folder` für Anhänge. Es gibt keine eigenen Datenbanktabellen.
+- Ordner sind eine private, hierarchische Taxonomie `mlab_media_folder` für Anhänge. Die Verwendungen stehen in der Tabelle `mlab_mf_usage`, sonst gibt es keine eigenen Datenbanktabellen. Beim Löschen des Plugins wird sie entfernt.
 - REST-API unter `mlab-media-folder/v1`: `GET`/`POST /folders`, `PATCH`/`DELETE /folders/{id}`, `POST /assign`.
 
 ### Sicherheit

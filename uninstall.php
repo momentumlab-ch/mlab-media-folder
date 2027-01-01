@@ -97,6 +97,12 @@ delete_post_meta_by_key( '_mlab_mf_expires' );
 delete_post_meta_by_key( '_mlab_mf_duplicate_of' );
 delete_option( 'mlab_mf_gallery_secret' );
 delete_option( 'mlab_mf_gallery_folders' );
+delete_option( 'mlab_mf_media_trash' );
+delete_option( 'mlab_mf_usage_db' );
+
+global $wpdb;
+// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Removes the table of this plugin.
+$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . 'mlab_mf_usage' ) );
 delete_post_meta_by_key( '_mlab_mf_replace_state' );
 
 wp_clear_scheduled_hook( 'mlab_media_folder_audit_batch' );
