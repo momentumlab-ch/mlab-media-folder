@@ -6,7 +6,7 @@ Ordner für die WordPress-Mediathek: Ordnerbaum, Drag & Drop, Upload direkt in d
 
 | | |
 |---|---|
-| Aktuelle Version | 3.5.0 |
+| Aktuelle Version | 3.6.0 |
 | WordPress | ab 6.5, getestet bis 7.1.3 |
 | PHP | ab 8.0 |
 | Lizenz | GPL-2.0-or-later |
@@ -46,6 +46,12 @@ MomentumLab Core entsperrt Pro über den License-Server-Entitlement-Slug `mlab-m
 
 **Sicher löschen.** Vor dem Löschen zeigt ein Dialog, wo eine Datei verwendet wird: in Seiten und Beiträgen (Blöcke, Elementor, Divi, Shortcodes), als Beitragsbild, in Produkten, eigenen Feldern (ACF), Kategorien, Menüs, Widgets, Logo und Theme-Einstellungen. Gelöschtes kommt zuerst in den Papierkorb (abschaltbar in den Einstellungen). Dateien mit bekannter Verwendung werden auch beim automatischen Leeren des Papierkorbs nicht endgültig gelöscht. Nicht erkennbar sind Slider und Formulare mit eigenem Speicher, Theme-Dateien und Links von anderen Websites. Eine Galerie-Kurzform (`[gallery]`) und die Ordner-Galerie zeigen Dateien im Papierkorb nicht mehr an.
 
+**Ordner hochladen.** Einen ganzen Ordner vom Computer hochladen, mit dem Knopf «Ordner hochladen» oder durch Ziehen ins Raster. Unterordner werden zu Medien-Ordnern, bestehende werden weiterverwendet. Auf dem Handy gibt es den Knopf nicht, weil Handys keine Ordner auswählen können.
+
+**Details für mehrere Dateien.** Bei Mehrfachauswahl setzt «Details bearbeiten» Bildunterschrift, Beschreibung und Tags für alle. Leere Felder bleiben unverändert. Vorschläge per KI und Bildrechte gehören zu Pro.
+
+**Favoriten.** Jede Person merkt sich im Inspector ihre eigenen Dateien. Die Ansicht «Favoriten» gibt es in der Mediathek und im Medienfenster.
+
 **Ordnerstruktur anlegen.** In den Einstellungen aus einer eingerückten Liste oder aus der Exportdatei einer anderen Website. Bestehende Ordner werden weiterverwendet.
 
 **Ordner als ZIP (Pro).** Im Ordner-Menü lädt «Als ZIP herunterladen» den Ordner mit Unterordnern herunter, mit den hochgeladenen Originalen und nur mit Dateien, die man selbst sehen darf.
@@ -56,7 +62,7 @@ MomentumLab Core entsperrt Pro über den License-Server-Entitlement-Slug `mlab-m
 
 **Herkunft.** In den Anhang-Details zeigt das Feld «Herkunft», wer die Datei wann hochgeladen hat, in welche Seite oder welchen Beitrag sie hochgeladen wurde oder wo sie Beitragsbild ist, in welchem Ordner sie liegt und was noch offen ist.
 
-**Verschieben ohne Ziehen.** Bei Mehrfachauswahl verschiebt «Verschieben nach …» in der Leiste unten die Auswahl in einen Ordner (auch auf dem Touch-Bildschirm). Nach jedem Verschieben bietet die Leiste «Rückgängig».
+**Verschieben ohne Ziehen.** Bei Mehrfachauswahl verschiebt «Verschieben nach …» in der Leiste unten die Auswahl in einen Ordner (auch auf dem Touch-Bildschirm). Nach jedem Verschieben bietet die Leiste «Rückgängig», auch in der Listenansicht.
 
 **Ordner verwalten.** Ordner lassen sich anlegen, umbenennen, verschieben (einen Ordner auf einen anderen ziehen) und löschen. Beim Löschen wird nie eine Datei gelöscht: Dateien und Unterordner wandern eine Ebene nach oben.
 

@@ -67,6 +67,11 @@ final class Query {
 	const EXPIRING = 'expiring';
 
 	/**
+	 * Value for the favourites of the current user.
+	 */
+	const FAVORITES = 'favorites';
+
+	/**
 	 * Views that list files needing attention instead of a folder.
 	 */
 	const TASKS = array( self::RECENT, self::UNFILED, self::NO_ALT, self::UNATTACHED, self::LARGE, self::EXPIRING, self::DUPLICATE, self::MISSING );
@@ -93,6 +98,9 @@ final class Query {
 		$raw = sanitize_key( (string) $raw );
 		if ( in_array( $raw, self::TASKS, true ) ) {
 			return self::EXPIRING === $raw && ! Features::available( 'media_rights' ) ? '' : $raw;
+		}
+		if ( self::FAVORITES === $raw ) {
+			return $raw;
 		}
 		if ( str_starts_with( $raw, 'view-' ) && Dynamic_Views::get( substr( $raw, 5 ) ) ) {
 			return $raw;
@@ -159,6 +167,16 @@ final class Query {
 
 		if ( self::UNATTACHED === $folder ) {
 			$args['post_parent'] = 0;
+			return $args;
+		}
+
+		if ( self::FAVORITES === $folder ) {
+			// WordPress ignores post__not_in next to post__in.
+			$ids = array_diff( Favorites::ids(), (array) ( $args['post__not_in'] ?? array() ) );
+			if ( ! empty( $args['post__in'] ) ) {
+				$ids = array_intersect( $ids, (array) $args['post__in'] );
+			}
+			$args['post__in'] = $ids ? array_values( $ids ) : array( 0 );
 			return $args;
 		}
 

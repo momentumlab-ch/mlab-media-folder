@@ -37,6 +37,12 @@ final class Folders {
 	const CACHE_GROUP = 'mlab_media_folder';
 
 	/**
+	 * Counters that took longer than this (in seconds) are also kept between
+	 * requests on websites without an object cache.
+	 */
+	const SLOW = 0.15;
+
+	/**
 	 * Invalidate count caches for every user without enumerating cache keys.
 	 */
 	public static function clear_cache(): void {
@@ -54,6 +60,37 @@ final class Folders {
 		return sanitize_key(
 			$scope . ':' . $generation . ':' . get_current_user_id() . ':' . ( Features::is_pro() ? 'pro' : 'free' )
 		);
+	}
+
+	/**
+	 * Counters of this user that are still valid.
+	 *
+	 * @param string $scope Cache scope.
+	 * @return array|null
+	 */
+	private static function remembered( string $scope ): ?array {
+		$key    = self::cache_key( $scope );
+		$cached = wp_cache_get( $key, self::CACHE_GROUP );
+		if ( ! is_array( $cached ) ) {
+			$stored = get_transient( 'mlab_mf_' . $scope . '_' . get_current_user_id() );
+			$cached = is_array( $stored ) && ( $stored['key'] ?? '' ) === $key ? $stored['value'] : null;
+		}
+		return is_array( $cached ) ? $cached : null;
+	}
+
+	/**
+	 * Keeps counters for five minutes, or until something changes.
+	 *
+	 * @param string $scope   Cache scope.
+	 * @param array  $value   Counters.
+	 * @param float  $started When counting started.
+	 */
+	private static function remember( string $scope, array $value, float $started ): void {
+		$key = self::cache_key( $scope );
+		wp_cache_set( $key, $value, self::CACHE_GROUP, 300 );
+		if ( microtime( true ) - $started > self::SLOW && ! wp_using_ext_object_cache() ) {
+			set_transient( 'mlab_mf_' . $scope . '_' . get_current_user_id(), compact( 'key', 'value' ), 300 );
+		}
 	}
 
 	/**
@@ -162,13 +199,13 @@ final class Folders {
 	public static function counts() {
 		global $wpdb;
 
-		$key    = self::cache_key( 'counts' );
-		$cached = wp_cache_get( $key, self::CACHE_GROUP );
-		if ( is_array( $cached ) ) {
+		$cached = self::remembered( 'counts' );
+		if ( null !== $cached ) {
 			return $cached;
 		}
 
-		$where = self::visible_sql();
+		$started = microtime( true );
+		$where   = self::visible_sql();
 
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Aggregate count, no API equivalent; the condition comes from visible_sql().
 		$rows = $wpdb->get_results(
@@ -188,7 +225,7 @@ final class Folders {
 		foreach ( (array) $rows as $row ) {
 			$counts[ (int) $row->term_id ] = (int) $row->files;
 		}
-		wp_cache_set( $key, $counts, self::CACHE_GROUP, 300 );
+		self::remember( 'counts', $counts, $started );
 		return $counts;
 	}
 
@@ -206,6 +243,16 @@ final class Folders {
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Aggregate count, no API equivalent; all pieces are constant SQL.
 		return (int) $wpdb->get_var( "SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p {$join} WHERE {$visible} {$where}" );
+	}
+
+	/**
+	 * Number of the given files the library shows.
+	 *
+	 * @param int[] $ids Attachment IDs.
+	 */
+	public static function count_ids( array $ids ): int {
+		$ids = array_filter( array_map( 'intval', $ids ) );
+		return $ids ? self::count_visible( '', 'AND p.ID IN (' . implode( ',', $ids ) . ')' ) : 0;
 	}
 
 	/**
@@ -238,13 +285,13 @@ final class Folders {
 	public static function totals() {
 		global $wpdb;
 
-		$key    = self::cache_key( 'totals' );
-		$cached = wp_cache_get( $key, self::CACHE_GROUP );
-		if ( is_array( $cached ) ) {
+		$cached = self::remembered( 'totals' );
+		if ( null !== $cached ) {
 			return $cached;
 		}
 
-		$access = self::access_sql();
+		$started = microtime( true );
+		$access  = self::access_sql();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Aggregate count; the condition contains only integers and constants.
 		$entries = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} p WHERE p.post_type = 'attachment' AND p.post_status <> 'trash' {$access}" );
 
@@ -254,9 +301,11 @@ final class Folders {
 			WHERE tr.object_id = p.ID AND tt.taxonomy = '" . Taxonomy::NAME . "' )";
 		$large     = "AND EXISTS ( SELECT 1 FROM {$wpdb->postmeta} s WHERE s.post_id = p.ID AND s.meta_key = '" . Content_Audit::SIZE_META . "' AND CAST( s.meta_value AS UNSIGNED ) >= " . Large_Files::limit() . ' )';
 
-		$health              = Health::scan();
-		$health['duplicate'] = array_values( array_filter( $health['duplicate'], static fn( int $id ): bool => Folder_Permissions::can_access_attachment( $id ) ) );
-		$health['missing']   = array_values( array_filter( $health['missing'], static fn( int $id ): bool => Folder_Permissions::can_access_attachment( $id ) ) );
+		$health = Health::scan();
+		if ( Folder_Permissions::inaccessible_ids() ) {
+			$health['duplicate'] = array_values( array_filter( $health['duplicate'], static fn( int $id ): bool => Folder_Permissions::can_access_attachment( $id ) ) );
+			$health['missing']   = array_values( array_filter( $health['missing'], static fn( int $id ): bool => Folder_Permissions::can_access_attachment( $id ) ) );
+		}
 
 		$totals = array(
 			'all'        => self::count_visible(),
@@ -270,7 +319,7 @@ final class Folders {
 			'duplicate'  => count( $health['duplicate'] ),
 			'missing'    => count( $health['missing'] ),
 		);
-		wp_cache_set( $key, $totals, self::CACHE_GROUP, 300 );
+		self::remember( 'totals', $totals, $started );
 		return $totals;
 	}
 

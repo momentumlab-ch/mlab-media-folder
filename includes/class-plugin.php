@@ -65,6 +65,9 @@ final class Plugin {
 		( new Large_Files() )->hooks();
 		( new File_Replace() )->hooks();
 		( new Duplicate_Upload() )->hooks();
+		add_action( 'rest_api_init', array( new Favorites(), 'register_routes' ) );
+		add_action( 'rest_api_init', array( new Bulk_Details(), 'register_routes' ) );
+		( new Folder_Upload() )->hooks();
 		( new Folder_Zip() )->hooks();
 		( new Folder_Gallery() )->hooks();
 		( new Upload_Naming() )->hooks();

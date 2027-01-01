@@ -44,6 +44,10 @@ final class Health {
 		// The kept entry of a file can move to the trash and back; the others must show up again.
 		add_action( 'trashed_post', array( __CLASS__, 'clear_cache' ) );
 		add_action( 'untrashed_post', array( __CLASS__, 'clear_cache' ) );
+		// Assigned to a page, edited, or moved to a folder by other code.
+		add_action( 'attachment_updated', array( Folders::class, 'clear_cache' ), 10, 0 );
+		add_action( 'wp_media_attach_action', array( Folders::class, 'clear_cache' ), 10, 0 );
+		add_action( 'set_object_terms', array( __CLASS__, 'terms_changed' ), 10, 4 );
 		add_action( 'delete_attachment', array( $this, 'protect_shared_file' ), 9 );
 		add_action( 'delete_attachment', array( __CLASS__, 'clear_cache' ), 10 );
 		add_action( 'updated_post_meta', array( __CLASS__, 'maybe_clear_file_cache' ), 10, 4 );
@@ -72,6 +76,21 @@ final class Health {
 				// An image with a text is no decoration.
 				delete_post_meta( $post_id, Alt_Queue::DECORATIVE_META );
 			}
+			Folders::clear_cache();
+		}
+	}
+
+	/**
+	 * Refreshes the counters when files move between folders.
+	 *
+	 * @param int    $id       Object ID.
+	 * @param array  $terms    Terms.
+	 * @param int[]  $tt_ids   Term taxonomy IDs.
+	 * @param string $taxonomy Taxonomy.
+	 */
+	public static function terms_changed( $id, $terms, $tt_ids, $taxonomy ): void {
+		unset( $id, $terms, $tt_ids );
+		if ( Taxonomy::NAME === $taxonomy ) {
 			Folders::clear_cache();
 		}
 	}
@@ -133,24 +152,7 @@ final class Health {
 	 * @return array{all:int[], extra:int[]} All entries of such groups, and all but the lowest ID of each group.
 	 */
 	private static function find_duplicates() {
-		global $wpdb;
-
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared -- Aggregate lookup, no API equivalent; no user input.
-		$rows = $wpdb->get_results(
-			"SELECT m.post_id, m.meta_value AS file
-			FROM {$wpdb->postmeta} m
-			INNER JOIN {$wpdb->posts} p ON p.ID = m.post_id
-			INNER JOIN (
-				SELECT m2.meta_value AS file
-				FROM {$wpdb->postmeta} m2
-				INNER JOIN {$wpdb->posts} p2 ON p2.ID = m2.post_id
-				WHERE m2.meta_key = '_wp_attached_file' AND m2.meta_value <> '' AND p2.post_type = 'attachment' AND p2.post_status <> 'trash'
-				GROUP BY m2.meta_value
-				HAVING COUNT(*) > 1
-			) d ON d.file = m.meta_value
-			WHERE m.meta_key = '_wp_attached_file' AND m.meta_value <> '' AND p.post_type = 'attachment' AND p.post_status <> 'trash'
-			ORDER BY m.post_id ASC"
-		);
+		$rows = self::same_value( '_wp_attached_file' );
 
 		$all   = array();
 		$extra = array();
@@ -179,31 +181,39 @@ final class Health {
 	 * @return int[]
 	 */
 	private static function find_content_duplicates() {
-		global $wpdb;
 		$status = Content_Audit::status();
 		if ( empty( $status['complete'] ) || ! empty( $status['disabled'] ) ) {
 			return array();
 		}
-		$hash_key = Content_Audit::HASH_META;
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- internal fixed meta key, aggregate query.
-		$rows = $wpdb->get_col(
-			$wpdb->prepare(
-				"SELECT m.post_id
-				FROM {$wpdb->postmeta} m
-				INNER JOIN {$wpdb->posts} p ON p.ID = m.post_id
-				INNER JOIN (
-					SELECT meta_value
-					FROM {$wpdb->postmeta}
-					WHERE meta_key = %s AND meta_value <> ''
-					GROUP BY meta_value HAVING COUNT(*) > 1
-				) d ON d.meta_value = m.meta_value
-				WHERE m.meta_key = %s AND p.post_type = 'attachment' AND p.post_status <> 'trash'
-				ORDER BY m.post_id ASC",
-				$hash_key,
-				$hash_key
-			)
-		);
-		return array_map( 'intval', (array) $rows );
+		return array_map( 'intval', array_column( self::same_value( Content_Audit::HASH_META ), 'post_id' ) );
+	}
+
+	/**
+	 * Entries outside of the trash that share a meta value with another one.
+	 * Two plain steps: a join over the long text column takes minutes in a
+	 * library with many thousand files.
+	 *
+	 * @param string $key Meta key.
+	 * @return object[] Rows with post_id and file, lowest ID first.
+	 */
+	private static function same_value( string $key ): array {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Aggregate lookup, no API equivalent.
+		$values = $wpdb->get_col( $wpdb->prepare( "SELECT CAST( MD5( meta_value ) AS BINARY(32) ) AS h FROM {$wpdb->postmeta} WHERE meta_key = %s GROUP BY h HAVING COUNT(*) > 1", $key ) );
+		$groups = array();
+		foreach ( array_chunk( (array) $values, 2000 ) as $part ) {
+			$marks = implode( ',', array_fill( 0, count( $part ), '%s' ) );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders -- Aggregate lookup, no API equivalent.
+			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT m.post_id, m.meta_value AS file FROM {$wpdb->postmeta} m INNER JOIN {$wpdb->posts} p ON p.ID = m.post_id WHERE m.meta_key = %s AND CAST( MD5( m.meta_value ) AS BINARY(32) ) IN ({$marks}) AND p.post_type = 'attachment' AND p.post_status <> 'trash'", array_merge( array( $key ), $part ) ) );
+			foreach ( (array) $rows as $row ) {
+				if ( '' !== (string) $row->file ) {
+					$groups[ $row->file ][] = $row;
+				}
+			}
+		}
+		$rows = array_merge( array(), ...array_values( array_filter( $groups, static fn( array $group ): bool => count( $group ) > 1 ) ) );
+		usort( $rows, static fn( $a, $b ): int => (int) $a->post_id <=> (int) $b->post_id );
+		return $rows;
 	}
 
 	/**
@@ -314,7 +324,7 @@ final class Health {
 		$ids = get_posts(
 			array(
 				'post_type'             => 'attachment',
-				'post_status'           => array_values( get_post_stati() ),
+				'post_status'           => array_values( array_diff( get_post_stati(), array( 'trash' ) ) ),
 				'numberposts'           => max( 1, (int) $limit ),
 				'post__not_in'          => array( (int) $attachment_id ),
 				'fields'                => 'ids',

@@ -498,8 +498,8 @@ final class File_Replace {
 		update_post_meta( $id, Duplicate_Upload::SOURCE_META, (string) hash_file( 'sha256', self::target( $id ) ) );
 		wp_update_post( array( 'ID' => $id ) );
 		clean_attachment_cache( $id );
-		Content_Audit::restart_scan();
-		Background_Audit::restart_scan();
+		Content_Audit::queue( $id );
+		Background_Audit::queue( $id );
 
 		/**
 		 * Fires after the file of an attachment was replaced. Cache and CDN

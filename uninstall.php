@@ -99,6 +99,7 @@ delete_option( 'mlab_mf_gallery_secret' );
 delete_option( 'mlab_mf_gallery_folders' );
 delete_option( 'mlab_mf_media_trash' );
 delete_option( 'mlab_mf_usage_db' );
+delete_metadata( 'user', 0, $GLOBALS['wpdb']->get_blog_prefix() . 'mlab_mf_favorites', '', true );
 
 global $wpdb;
 // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Removes the table of this plugin.

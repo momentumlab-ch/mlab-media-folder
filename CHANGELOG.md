@@ -1,5 +1,23 @@
 # Changelog
 
+## [3.6.0] - 2027-01-01
+
+### Added
+- "Upload folder" in the media library. A folder from the computer is uploaded with its subfolders, by button or by dropping it onto the grid. Existing folders with the same name are used. A preview lists files WordPress does not allow. Files go through the normal upload, so naming rules, GPS removal and image sizes apply. Not offered on phones, which cannot choose folders.
+- "Edit details" for several files: caption, description and tags. Empty fields stay unchanged, tags are added.
+- Personal favourites per user and website: button in the Inspector, view in the library and filter in the media window.
+- "Undo" after moving files in the list view.
+
+### Changed
+- An upload or a deleted file no longer restarts the checks for missing files and duplicates. Only the changed file is read; the complete check repeats once a week in the background and keeps its results meanwhile.
+- The background check reads as many files as fit into 10 seconds instead of 10 files per run.
+- Much faster search for duplicates and faster file search in large libraries. Slow counters are kept for up to five minutes on websites without an object cache and refreshed after every change.
+
+### Fixed
+- A file whose only copy is in the trash no longer counts as a duplicate.
+- Files can no longer be dropped onto saved views.
+- A background check that the server ended in the middle continues by itself.
+
 ## [3.5.0] - 2027-01-01
 
 ### Added

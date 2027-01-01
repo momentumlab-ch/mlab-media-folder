@@ -9,10 +9,14 @@ namespace MomentumLab\MediaFolder;
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/trait-audit-queue.php';
+
 /**
  * Checks the complete attachment library in bounded, resumable batches.
  */
 final class Background_Audit {
+
+	use Audit_Queue;
 
 	/**
 	 * Persisted audit state option.
@@ -27,15 +31,17 @@ final class Background_Audit {
 	/**
 	 * Maximum attachments checked per batch.
 	 */
-	const BATCH = 200;
+	const BATCH = 1000;
 
 	/**
 	 * Registers audit lifecycle hooks.
 	 */
 	public function hooks() {
 		add_action( self::HOOK, array( $this, 'run_batch' ) );
-		add_action( 'add_attachment', array( __CLASS__, 'restart_scan' ) );
-		add_action( 'delete_attachment', array( __CLASS__, 'restart_scan' ) );
+		add_action( 'add_attachment', array( __CLASS__, 'queue' ) );
+		add_action( 'untrashed_post', array( __CLASS__, 'queue' ) );
+		add_action( 'delete_attachment', array( __CLASS__, 'forget' ) );
+		add_action( 'shutdown', array( __CLASS__, 'flush' ), 5 );
 		add_action( 'updated_post_meta', array( $this, 'meta_changed' ), 10, 4 );
 		add_action( 'added_post_meta', array( $this, 'meta_changed' ), 10, 4 );
 		add_action( 'deleted_post_meta', array( $this, 'meta_changed' ), 10, 4 );
@@ -53,7 +59,7 @@ final class Background_Audit {
 	public function meta_changed( $meta_id, $post_id, $meta_key, $meta_value ) {
 		unset( $meta_id, $meta_value );
 		if ( '_wp_attached_file' === $meta_key && 'attachment' === get_post_type( $post_id ) ) {
-			self::restart_scan();
+			self::queue( $post_id );
 		}
 	}
 
@@ -63,9 +69,7 @@ final class Background_Audit {
 	public static function restart_scan() {
 		delete_option( self::OPTION );
 		Health::clear_cache();
-		if ( ! wp_next_scheduled( self::HOOK ) ) {
-			wp_schedule_single_event( time() + MINUTE_IN_SECONDS, self::HOOK );
-		}
+		self::schedule();
 	}
 
 	/**
@@ -80,8 +84,10 @@ final class Background_Audit {
 			return;
 		}
 
-		if ( ! is_array( $state ) && ! wp_next_scheduled( self::HOOK ) ) {
-			wp_schedule_single_event( time() + MINUTE_IN_SECONDS, self::HOOK );
+		if ( ! is_array( $state ) ) {
+			self::schedule();
+		} elseif ( $enabled ) {
+			self::repeat_if_old( $state );
 		}
 	}
 
@@ -111,63 +117,121 @@ final class Background_Audit {
 		$uploads = wp_get_upload_dir();
 		$base    = isset( $uploads['basedir'] ) ? realpath( $uploads['basedir'] ) : false;
 		if ( false === $base ) {
-			$this->schedule_retry();
+			self::schedule();
 			return;
 		}
 
 		$state = self::status();
-		if ( ! empty( $state['complete'] ) ) {
+		if ( ! empty( $state['complete'] ) && empty( $state['running'] ) ) {
 			return;
 		}
 
-		$cursor = absint( $state['cursor'] );
-
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Bounded indexed keyset scan.
-		$rows = $wpdb->get_results(
-			$wpdb->prepare(
-				"SELECT p.ID, m.meta_value AS file FROM {$wpdb->posts} p
-				LEFT JOIN {$wpdb->postmeta} m ON m.post_id = p.ID AND m.meta_key = '_wp_attached_file'
-				WHERE p.post_type = 'attachment' AND p.post_status <> 'trash' AND p.ID > %d
-				ORDER BY p.ID ASC LIMIT %d",
-				$cursor,
-				self::BATCH
-			)
-		);
-
-		foreach ( (array) $rows as $row ) {
-			$state['cursor'] = (int) $row->ID;
-			++$state['checked'];
-
-			$relative = Content_Audit::safe_relative_path( (string) $row->file );
-			if ( null === $relative ) {
-				continue;
-			}
-
-			$path = $base . DIRECTORY_SEPARATOR . str_replace( '/', DIRECTORY_SEPARATOR, $relative );
-			if ( ! file_exists( $path ) ) {
-				$state['missing'][] = (int) $row->ID;
-			}
+		$before = $state;
+		$state += array( 'found' => array() );
+		if ( empty( $state['complete'] ) ) {
+			$state['found'] = (array) $state['missing'];
 		}
+		$started = microtime( true );
+		do {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Bounded indexed keyset scan.
+			$rows = (array) $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT p.ID, m.meta_value AS file FROM {$wpdb->posts} p
+					LEFT JOIN {$wpdb->postmeta} m ON m.post_id = p.ID AND m.meta_key = '_wp_attached_file'
+					WHERE p.post_type = 'attachment' AND p.post_status <> 'trash' AND p.ID > %d
+					ORDER BY p.ID ASC LIMIT %d",
+					absint( $state['cursor'] ),
+					self::BATCH
+				)
+			);
+			foreach ( $rows as $row ) {
+				$state['cursor'] = (int) $row->ID;
+				++$state['checked'];
+				if ( self::is_missing( (string) $row->file, $base ) ) {
+					$state['found'][] = (int) $row->ID;
+				}
+			}
+			$done = count( $rows ) < self::BATCH;
+		} while ( ! $done && microtime( true ) - $started < 8 );
 
-		$state['missing']  = array_values( array_unique( array_map( 'absint', (array) $state['missing'] ) ) );
-		$state['complete'] = count( (array) $rows ) < self::BATCH;
+		$state['found'] = array_values( array_unique( array_map( 'absint', $state['found'] ) ) );
+		if ( $done || empty( $state['complete'] ) ) {
+			// A repeated check replaces the previous result only at the end.
+			$state['missing'] = $state['found'];
+		}
+		if ( $done ) {
+			unset( $state['found'], $state['running'] );
+			$state['complete'] = true;
+		}
 		$state['disabled'] = false;
 		$state['updated']  = time();
-		update_option( self::OPTION, $state, false );
+		if ( ! self::save_progress( $before, $state ) ) {
+			return;
+		}
 
-		if ( $state['complete'] ) {
+		if ( $done ) {
 			Health::clear_cache();
 		} else {
-			$this->schedule_retry();
+			self::schedule();
 		}
 	}
 
 	/**
-	 * Schedules the next batch.
+	 * Whether the file of an entry is gone. Files outside of the uploads
+	 * folder are not checked.
+	 *
+	 * @param string $file Stored file name.
+	 * @param string $base Uploads folder.
 	 */
-	private function schedule_retry() {
-		if ( ! wp_next_scheduled( self::HOOK ) ) {
-			wp_schedule_single_event( time() + MINUTE_IN_SECONDS, self::HOOK );
+	private static function is_missing( string $file, string $base ): bool {
+		$relative = Content_Audit::safe_relative_path( $file );
+		return null !== $relative && ! file_exists( $base . DIRECTORY_SEPARATOR . str_replace( '/', DIRECTORY_SEPARATOR, $relative ) );
+	}
+
+	/**
+	 * Checks single files and corrects the stored result.
+	 *
+	 * @param int[] $ids Attachment IDs.
+	 */
+	private static function check( array $ids ): void {
+		$uploads = wp_get_upload_dir();
+		$base    = realpath( (string) ( $uploads['basedir'] ?? '' ) );
+		if ( false === $base || ! apply_filters( 'mlab_media_folder_check_missing_files', true ) ) {
+			return;
+		}
+		$gone = array_filter( $ids, static fn( int $id ): bool => self::is_missing( (string) get_post_meta( $id, '_wp_attached_file', true ), $base ) );
+		self::correct( $ids, $gone );
+	}
+
+	/**
+	 * Takes a deleted entry out of the result.
+	 *
+	 * @param int $id Attachment ID.
+	 */
+	public static function forget( $id ): void {
+		self::correct( array( (int) $id ), array() );
+	}
+
+	/**
+	 * Replaces the result of some entries.
+	 *
+	 * @param int[] $ids  Checked entries.
+	 * @param int[] $gone Those without a file.
+	 */
+	private static function correct( array $ids, array $gone ): void {
+		$state = get_option( self::OPTION );
+		if ( ! is_array( $state ) ) {
+			return;
+		}
+		$before = $state;
+		foreach ( array( 'missing', 'found' ) as $list ) {
+			if ( isset( $state[ $list ] ) ) {
+				$state[ $list ] = array_values( array_unique( array_merge( array_diff( (array) $state[ $list ], $ids ), $gone ) ) );
+			}
+		}
+		if ( $state !== $before ) {
+			update_option( self::OPTION, $state, false );
+			Health::clear_cache();
 		}
 	}
 
