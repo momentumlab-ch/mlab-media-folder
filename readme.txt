@@ -4,7 +4,7 @@ Tags: media, folders, media library, organize, drag and drop
 Requires at least: 6.5
 Tested up to: 7.1.3
 Requires PHP: 8.0
-Stable tag: 3.5.0
+Stable tag: 3.6.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -66,6 +66,13 @@ Developer hooks
 * Define `MLAB_MEDIA_FOLDER_KEEP_DATA` as `true` to keep the folders when the plugin is deleted.
 
 == Changelog ==
+
+= 3.6.0 =
+* New: upload a whole folder from your computer. Subfolders become media folders.
+* New: edit caption, description and tags of several files at once.
+* New: personal favourites in the media library and in the media window.
+* New: undo after moving files in the list view.
+* Much faster in large libraries: an upload only checks the new file instead of the whole library.
 
 = 3.5.0 =
 * New: before a file is deleted, Media Folder shows where it is used: pages, page builders, products, custom fields, menus, widgets and theme settings.

@@ -41,6 +41,7 @@ final class Admin {
 		$checked = absint( $files['checked'] );
 		$missing = count( (array) $files['missing'] );
 		if ( ! empty( $files['complete'] ) ) {
+			$checked = Folders::totals()['entries'];
 			/* translators: 1: number checked, 2: missing files. */
 			$file_label = sprintf( __( 'Files checked: %1$d · Missing: %2$d', 'mlab-media-folder' ), $checked, $missing );
 		} else {
@@ -50,7 +51,7 @@ final class Admin {
 
 		if ( ! empty( $content['complete'] ) ) {
 			/* translators: number fingerprinted. */
-			$content_label = sprintf( __( 'Duplicate-content audit complete: %d checked', 'mlab-media-folder' ), absint( $content['checked'] ) );
+			$content_label = sprintf( __( 'Duplicate-content audit complete: %d checked', 'mlab-media-folder' ), Folders::totals()['entries'] );
 		} else {
 			/* translators: number fingerprinted so far. */
 			$content_label = sprintf( __( 'Duplicate-content audit running: %d checked so far', 'mlab-media-folder' ), absint( $content['checked'] ) );
@@ -108,12 +109,17 @@ final class Admin {
 			'maxAssign'    => Folders::MAX_ASSIGN,
 			'folders'      => Folders::flattened_tree(),
 			'dynamicViews' => Dynamic_Views::all(),
-			'totals'       => Folders::totals(),
+			'totals'       => Folders::totals() + array( 'favorites' => Favorites::count() ),
 			'duplicates'   => Duplicate_Upload::pending(),
 			'i18n'         => array(
 				'title'           => __( 'Folders', 'mlab-media-folder' ),
 				'all'             => __( 'All files', 'mlab-media-folder' ),
 				'unfiled'         => __( 'Unfiled', 'mlab-media-folder' ),
+				'favorites'       => __( 'Favourites', 'mlab-media-folder' ),
+				'noFavorites'     => __( 'No favourites yet. Click a file and choose "Add to favourites".', 'mlab-media-folder' ),
+				'details'         => __( 'Edit details', 'mlab-media-folder' ),
+				/* translators: %d: number of files. */
+				'detailsSaved'    => __( 'Details saved for %d file(s).', 'mlab-media-folder' ),
 				'recent'          => __( 'Recent uploads', 'mlab-media-folder' ),
 				'newFolder'       => __( 'New folder', 'mlab-media-folder' ),
 				'newSubfolder'    => __( 'New subfolder', 'mlab-media-folder' ),
@@ -296,6 +302,29 @@ final class Admin {
 				)
 			);
 		}
+		wp_enqueue_script( 'mlab-media-folder-details', MLAB_MEDIA_FOLDER_URL . 'assets/js/details.js', array( 'jquery', 'wp-api-fetch' ), $this->asset_version( 'assets/js/details.js' ), true );
+		wp_localize_script(
+			'mlab-media-folder-details',
+			'mlabMediaFolderDetailsData',
+			array(
+				'restPath' => '/' . Rest_Controller::NAMESPACE,
+				'i18n'     => array(
+					'title'       => __( 'Edit details', 'mlab-media-folder' ),
+					/* translators: %d: number of files. */
+					'many'        => __( 'Applies to %d files. Empty fields stay unchanged.', 'mlab-media-folder' ),
+					'caption'     => __( 'Caption', 'mlab-media-folder' ),
+					'description' => __( 'Description', 'mlab-media-folder' ),
+					'tags'        => __( 'Media tags', 'mlab-media-folder' ),
+					'replaces'    => __( 'Replaces the current text.', 'mlab-media-folder' ),
+					'tagsHint'    => __( 'Separate with commas. Existing tags are kept.', 'mlab-media-folder' ),
+					'altHint'     => __( 'An alternative text describes one single image. Use the view "No alt text" for it.', 'mlab-media-folder' ),
+					'empty'       => __( 'Please fill in at least one field.', 'mlab-media-folder' ),
+					'save'        => __( 'Save', 'mlab-media-folder' ),
+					'cancel'      => __( 'Cancel', 'mlab-media-folder' ),
+					'error'       => __( 'That did not work. Please try again.', 'mlab-media-folder' ),
+				),
+			)
+		);
 		wp_enqueue_script( 'mlab-media-folder-alt-queue', MLAB_MEDIA_FOLDER_URL . 'assets/js/alt-queue.js', array( 'jquery', 'wp-api-fetch' ), $this->asset_version( 'assets/js/alt-queue.js' ), true );
 		wp_localize_script(
 			'mlab-media-folder-alt-queue',
@@ -366,6 +395,8 @@ final class Admin {
 					'duplicate'   => __( 'Duplicate', 'mlab-media-folder' ),
 					'missing'     => __( 'File missing', 'mlab-media-folder' ),
 					'noAlt'       => __( 'No alt text', 'mlab-media-folder' ),
+					'favoriteAdd' => __( 'Add to favourites', 'mlab-media-folder' ),
+					'favoriteOff' => __( 'Remove from favourites', 'mlab-media-folder' ),
 					'rights'      => __( 'Image rights', 'mlab-media-folder' ),
 					'rightsEdit'  => __( 'Edit image rights', 'mlab-media-folder' ),
 					/* translators: %s: date. */

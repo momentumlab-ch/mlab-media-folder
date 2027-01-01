@@ -265,7 +265,7 @@ final class Rest_Controller {
 		return rest_ensure_response(
 			array(
 				'folders'    => Folders::all(),
-				'totals'     => Folders::totals(),
+				'totals'     => Folders::totals() + array( 'favorites' => Favorites::count() ),
 				'duplicates' => Duplicate_Upload::pending(),
 			)
 		);
@@ -318,15 +318,14 @@ final class Rest_Controller {
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Bounded cross-field media search for the admin workspace.
 		$ids = $wpdb->get_col(
 			$wpdb->prepare(
-				"SELECT DISTINCT p.ID
+				"SELECT p.ID
 				FROM {$wpdb->posts} p
-				LEFT JOIN {$wpdb->postmeta} f ON f.post_id = p.ID AND f.meta_key = '_wp_attached_file'
-				LEFT JOIN {$wpdb->postmeta} a ON a.post_id = p.ID AND a.meta_key = '_wp_attachment_image_alt'
 				WHERE p.post_type = 'attachment' AND p.post_status <> 'trash' {$access}
-				AND (p.post_title LIKE %s OR p.post_excerpt LIKE %s OR f.meta_value LIKE %s OR a.meta_value LIKE %s)
+				AND (p.post_title LIKE %s OR p.post_excerpt LIKE %s OR p.ID IN (
+					SELECT m.post_id FROM {$wpdb->postmeta} m WHERE m.meta_key IN ( '_wp_attached_file', '_wp_attachment_image_alt' ) AND m.meta_value LIKE %s
+				))
 				ORDER BY p.post_date DESC
 				LIMIT 20",
-				$like,
 				$like,
 				$like,
 				$like
@@ -389,6 +388,7 @@ final class Rest_Controller {
 					'missing'   => in_array( $id, $health['missing'], true ),
 					'no_alt'    => Alt_Queue::is_missing( $id ),
 				),
+				'favorite'    => in_array( $id, Favorites::ids(), true ),
 				'decorative'  => (bool) get_post_meta( $id, Alt_Queue::DECORATIVE_META, true ),
 				'rights'      => Features::available( 'media_rights' ) ? Media_Rights::get( $id ) : null,
 				'replace'     => File_Replace::accepts( $id ),

@@ -59,6 +59,11 @@
 				props: { mlab_folder: data.unfiled },
 				priority: 2,
 			};
+			filters.favorites = {
+				text: _.escape( i18n.favorites ),
+				props: { mlab_folder: 'favorites' },
+				priority: 2.5,
+			};
 			filters.recent = {
 				text: _.escape( i18n.recent ),
 				props: { mlab_folder: 'recent' },

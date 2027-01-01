@@ -9,10 +9,14 @@ namespace MomentumLab\MediaFolder;
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/trait-audit-queue.php';
+
 /**
  * Builds SHA-256 fingerprints in small, restartable background batches.
  */
 final class Content_Audit {
+
+	use Audit_Queue;
 
 	/**
 	 * Persisted audit progress.
@@ -27,7 +31,7 @@ final class Content_Audit {
 	/**
 	 * Maximum attachments considered per cron batch.
 	 */
-	const BATCH = 10;
+	const BATCH = 50;
 
 	/**
 	 * Attachment meta containing the SHA-256 digest.
@@ -49,8 +53,8 @@ final class Content_Audit {
 	 */
 	public function hooks() {
 		add_action( self::HOOK, array( $this, 'run_batch' ) );
-		add_action( 'add_attachment', array( __CLASS__, 'restart_scan' ) );
-		add_action( 'delete_attachment', array( __CLASS__, 'restart_scan' ) );
+		add_action( 'add_attachment', array( __CLASS__, 'queue' ) );
+		add_action( 'shutdown', array( __CLASS__, 'flush' ), 5 );
 		add_action( 'updated_post_meta', array( $this, 'file_meta_changed' ), 10, 4 );
 		add_action( 'added_post_meta', array( $this, 'file_meta_changed' ), 10, 4 );
 		add_action( 'deleted_post_meta', array( $this, 'file_meta_changed' ), 10, 4 );
@@ -71,7 +75,7 @@ final class Content_Audit {
 			delete_post_meta( $post_id, self::HASH_META );
 			delete_post_meta( $post_id, self::SIG_META );
 			delete_post_meta( $post_id, self::SIZE_META );
-			self::restart_scan();
+			self::queue( $post_id );
 		}
 	}
 
@@ -81,9 +85,7 @@ final class Content_Audit {
 	public static function restart_scan() {
 		delete_option( self::OPTION );
 		Health::clear_cache();
-		if ( ! wp_next_scheduled( self::HOOK ) ) {
-			wp_schedule_single_event( time() + MINUTE_IN_SECONDS, self::HOOK );
-		}
+		self::schedule();
 	}
 
 	/**
@@ -110,8 +112,10 @@ final class Content_Audit {
 			return;
 		}
 
-		if ( ! is_array( $state ) && ! wp_next_scheduled( self::HOOK ) ) {
-			wp_schedule_single_event( time() + MINUTE_IN_SECONDS, self::HOOK );
+		if ( ! is_array( $state ) ) {
+			self::schedule();
+		} elseif ( $enabled ) {
+			self::repeat_if_old( $state );
 		}
 	}
 
@@ -140,105 +144,156 @@ final class Content_Audit {
 		$uploads = wp_get_upload_dir();
 		$base    = isset( $uploads['basedir'] ) ? realpath( $uploads['basedir'] ) : false;
 		if ( false === $base ) {
-			$this->schedule_retry();
+			self::schedule();
 			return;
 		}
 
 		$state = self::status();
-		if ( ! empty( $state['complete'] ) ) {
+		if ( ! empty( $state['complete'] ) && empty( $state['running'] ) ) {
 			return;
 		}
 
-		$cursor = absint( $state['cursor'] );
-
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Bounded indexed keyset scan.
-		$rows = $wpdb->get_results(
-			$wpdb->prepare(
-				"SELECT p.ID, m.meta_value AS file FROM {$wpdb->posts} p
-				INNER JOIN {$wpdb->postmeta} m ON m.post_id = p.ID AND m.meta_key = '_wp_attached_file'
-				WHERE p.post_type = 'attachment' AND p.post_status <> 'trash' AND p.ID > %d
-				ORDER BY p.ID ASC LIMIT %d",
-				$cursor,
-				self::BATCH
-			)
-		);
-
-		$started            = microtime( true );
-		$processed_this_run = 0;
-		$processed_all      = true;
-
-		foreach ( (array) $rows as $row ) {
-			if ( 0 < $processed_this_run && 12 <= microtime( true ) - $started ) {
-				$processed_all = false;
-				break;
+		$before  = $state;
+		$started = microtime( true );
+		do {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Bounded indexed keyset scan.
+			$rows = (array) $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT p.ID, m.meta_value AS file FROM {$wpdb->posts} p
+					INNER JOIN {$wpdb->postmeta} m ON m.post_id = p.ID AND m.meta_key = '_wp_attached_file'
+					WHERE p.post_type = 'attachment' AND p.post_status <> 'trash' AND p.ID > %d
+					ORDER BY p.ID ASC LIMIT %d",
+					absint( $state['cursor'] ),
+					self::BATCH
+				)
+			);
+			update_meta_cache( 'post', array_map( 'intval', array_column( $rows, 'ID' ) ) );
+			$done = count( $rows ) < self::BATCH;
+			foreach ( $rows as $index => $row ) {
+				if ( self::is_large( (string) $row->file, $base ) ) {
+					// If the server ends this run, the next one continues after the file.
+					$next = array_merge(
+						$state,
+						array(
+							'cursor'  => (int) $row->ID,
+							'checked' => $state['checked'] + 1,
+							'updated' => time(),
+						)
+					);
+					if ( ! self::save_progress( $before, $next ) ) {
+						return;
+					}
+					$before = $next;
+				}
+				self::read_file( (int) $row->ID, (string) $row->file, $base );
+				wp_cache_delete( (int) $row->ID, 'post_meta' );
+				$state['cursor'] = (int) $row->ID;
+				++$state['checked'];
+				if ( microtime( true ) - $started >= 10 ) {
+					$done = $done && count( $rows ) === $index + 1;
+					break;
+				}
 			}
+		} while ( ! $done && microtime( true ) - $started < 10 );
 
-			$state['cursor'] = (int) $row->ID;
-			++$state['checked'];
-			++$processed_this_run;
-
-			$relative = self::safe_relative_path( (string) $row->file );
-			if ( null === $relative ) {
-				continue;
-			}
-
-			$path = $base . DIRECTORY_SEPARATOR . str_replace( '/', DIRECTORY_SEPARATOR, $relative );
-			if ( ! is_file( $path ) || ! is_readable( $path ) ) {
-				delete_post_meta( (int) $row->ID, self::HASH_META );
-				delete_post_meta( (int) $row->ID, self::SIG_META );
-				delete_post_meta( (int) $row->ID, self::SIZE_META );
-				continue;
-			}
-
-			$meta = wp_get_attachment_metadata( (int) $row->ID, true );
-			if ( is_array( $meta ) && ! empty( $meta['original_image'] ) && ! metadata_exists( 'post', (int) $row->ID, Duplicate_Upload::SOURCE_META ) ) {
-				// A new upload of the same large picture only matches the unscaled original.
-				$original = path_join( dirname( $path ), wp_basename( (string) $meta['original_image'] ) );
-				update_post_meta( (int) $row->ID, Duplicate_Upload::SOURCE_META, is_readable( $original ) ? (string) hash_file( 'sha256', $original ) : '' );
-			}
-
-			$size  = filesize( $path );
-			$mtime = filemtime( $path );
-			if ( false === $size || false === $mtime ) {
-				continue;
-			}
-
-			update_post_meta( (int) $row->ID, self::SIZE_META, (int) $size );
-
-			$signature = $size . ':' . $mtime;
-			if (
-				(string) get_post_meta( (int) $row->ID, self::SIG_META, true ) === $signature
-				&& '' !== (string) get_post_meta( (int) $row->ID, self::HASH_META, true )
-			) {
-				continue;
-			}
-
-			$hash = hash_file( 'sha256', $path );
-			if ( false !== $hash ) {
-				update_post_meta( (int) $row->ID, self::HASH_META, $hash );
-				update_post_meta( (int) $row->ID, self::SIG_META, $signature );
-			}
+		if ( $done ) {
+			unset( $state['running'], $state['found'] );
+			$state['complete'] = true;
 		}
-
-		$state['complete'] = $processed_all && count( (array) $rows ) < self::BATCH;
 		$state['disabled'] = false;
 		$state['updated']  = time();
-		update_option( self::OPTION, $state, false );
+		if ( ! self::save_progress( $before, $state ) ) {
+			return;
+		}
 
-		if ( $state['complete'] ) {
+		if ( $done ) {
 			Health::clear_cache();
 		} else {
-			$this->schedule_retry();
+			self::schedule();
 		}
 	}
 
 	/**
-	 * Schedules the next one-shot batch.
+	 * Stores size and fingerprint of one file, if it changed.
+	 *
+	 * @param int    $id   Attachment ID.
+	 * @param string $file Stored file name.
+	 * @param string $base Uploads folder.
 	 */
-	private function schedule_retry() {
-		if ( ! wp_next_scheduled( self::HOOK ) ) {
-			wp_schedule_single_event( time() + MINUTE_IN_SECONDS, self::HOOK );
+	private static function read_file( int $id, string $file, string $base ): void {
+		$relative = self::safe_relative_path( $file );
+		if ( null === $relative ) {
+			return;
 		}
+
+		$path = $base . DIRECTORY_SEPARATOR . str_replace( '/', DIRECTORY_SEPARATOR, $relative );
+		if ( ! is_file( $path ) || ! is_readable( $path ) ) {
+			delete_post_meta( $id, self::HASH_META );
+			delete_post_meta( $id, self::SIG_META );
+			delete_post_meta( $id, self::SIZE_META );
+			return;
+		}
+
+		$meta = wp_get_attachment_metadata( $id, true );
+		if ( is_array( $meta ) && ! empty( $meta['original_image'] ) && ! metadata_exists( 'post', $id, Duplicate_Upload::SOURCE_META ) ) {
+			// A new upload of the same large picture only matches the unscaled original.
+			$original = path_join( dirname( $path ), wp_basename( (string) $meta['original_image'] ) );
+			update_post_meta( $id, Duplicate_Upload::SOURCE_META, is_readable( $original ) ? (string) hash_file( 'sha256', $original ) : '' );
+		}
+
+		$size  = filesize( $path );
+		$mtime = filemtime( $path );
+		if ( false === $size || false === $mtime ) {
+			return;
+		}
+		update_post_meta( $id, self::SIZE_META, (int) $size );
+
+		$signature = $size . ':' . $mtime;
+		if ( (string) get_post_meta( $id, self::SIG_META, true ) === $signature && '' !== (string) get_post_meta( $id, self::HASH_META, true ) ) {
+			return;
+		}
+		$hash = hash_file( 'sha256', $path );
+		if ( false !== $hash ) {
+			update_post_meta( $id, self::HASH_META, $hash );
+			update_post_meta( $id, self::SIG_META, $signature );
+		}
+	}
+
+	/**
+	 * Whether reading a file takes too long for a normal request.
+	 *
+	 * @param string $file Stored file name.
+	 * @param string $base Uploads folder.
+	 */
+	private static function is_large( string $file, string $base ): bool {
+		$path = $base . DIRECTORY_SEPARATOR . (string) self::safe_relative_path( $file );
+		return is_file( $path ) && (int) filesize( $path ) > 200 * MB_IN_BYTES;
+	}
+
+	/**
+	 * Reads single changed files right away, very large ones in the background.
+	 *
+	 * @param int[] $ids Attachment IDs.
+	 */
+	private static function check( array $ids ): void {
+		$uploads = wp_get_upload_dir();
+		$base    = realpath( (string) ( $uploads['basedir'] ?? '' ) );
+		if ( false === $base || ! apply_filters( 'mlab_media_folder_check_content_duplicates', true ) ) {
+			return;
+		}
+		$large = false;
+		foreach ( $ids as $id ) {
+			$file = (string) get_post_meta( $id, '_wp_attached_file', true );
+			if ( self::is_large( $file, $base ) ) {
+				$large = true;
+				continue;
+			}
+			self::read_file( $id, $file, $base );
+		}
+		if ( $large ) {
+			self::repeat_scan();
+		}
+		Health::clear_cache();
 	}
 
 	/**

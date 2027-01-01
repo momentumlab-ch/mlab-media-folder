@@ -127,6 +127,7 @@
 				inspect( item.id );
 			} );
 		} );
+		$inspector.find( '.mlab-mf-inspector-edit' ).after( favoriteButton( item ) );
 		if ( item.replace ) {
 			$inspector.find( '.mlab-mf-inspector-edit' ).after( replaceBox( item ) );
 		}
@@ -143,6 +144,38 @@
 		return $( '<a class="button button-primary mlab-mf-inspector-edit"></a>' )
 			.attr( { href: data.itemUrl + id, 'data-id': id } )
 			.text( data.workspaceI18n.edit );
+	}
+
+	/**
+	 * Star for the personal favourites.
+	 *
+	 * @param {Object} item Attachment data.
+	 * @return {jQuery} Button.
+	 */
+	function favoriteButton( item ) {
+		var $button = $( '<button type="button" class="button mlab-mf-favorite"></button>' );
+		function draw() {
+			$button.empty().append(
+				$( '<span class="dashicons" aria-hidden="true"></span>' ).addClass( item.favorite ? 'dashicons-star-filled' : 'dashicons-star-empty' ),
+				document.createTextNode( item.favorite ? data.workspaceI18n.favoriteOff : data.workspaceI18n.favoriteAdd )
+			);
+		}
+		draw();
+		return $button.on( 'click', function () {
+			$button.prop( 'disabled', true );
+			wp.apiFetch( { path: data.restPath + '/favorites/' + item.id, method: 'POST', data: { on: ! item.favorite } } )
+				.then( function ( response ) {
+					item.favorite = response.favorite;
+					draw();
+					$( document ).trigger( 'mlab-media-folder-favorites', [ response.count ] );
+				} )
+				.catch( function ( error ) {
+					window.alert( error && error.message ? error.message : data.workspaceI18n.error );
+				} )
+				.then( function () {
+					$button.prop( 'disabled', false ).trigger( 'focus' );
+				} );
+		} );
 	}
 
 	/**

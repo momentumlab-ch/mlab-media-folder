@@ -22,6 +22,8 @@
 	var DRAG_FILES = 'mlab-media-folder-files:';
 	var DRAG_FOLDER = 'mlab-media-folder-folder:';
 	var MAX_ASSIGN = data.maxAssign || 500;
+	var FAVORITES = 'favorites';
+	var MOVED_KEY = 'mlab-media-folder-moved';
 
 	/**
 	 * Task views: lists of files that need attention. Each one says where the
@@ -173,6 +175,10 @@
 
 	function isTask( value ) {
 		return Object.prototype.hasOwnProperty.call( TASKS, value );
+	}
+
+	function isFolder( value ) {
+		return /^\d+$/.test( value );
 	}
 
 	/**
@@ -337,7 +343,7 @@
 			if ( state.duplicates.length > known ) {
 				announce( i18n.dupTitle + ': ' + state.duplicates.length );
 			}
-			if ( state.current && ! isTask( state.current ) && state.current.indexOf( 'view-' ) !== 0 && ! findFolder( state.current ) ) {
+			if ( isFolder( state.current ) && ! findFolder( state.current ) ) {
 				applyFilter( '' );
 			}
 			renderTree();
@@ -373,6 +379,41 @@
 		} );
 	}
 
+	/**
+	 * Message about a move, with "Undo". The list view reloads the page, so
+	 * there the message waits in the browser until the page is back.
+	 *
+	 * @param {string}  message  Text.
+	 * @param {?Object} previous Previous folder per file.
+	 */
+	function say( message, previous ) {
+		if ( 'list' === data.mode ) {
+			try {
+				window.sessionStorage.setItem( MOVED_KEY, JSON.stringify( { message: message, previous: previous, time: Date.now(), site: window.location.pathname } ) );
+			} catch ( e ) {}
+			return;
+		}
+		announce( message, false, previous ? { label: i18n.undo, run: function () {
+			undoMove( previous );
+		} } : null );
+	}
+
+	/**
+	 * Shows the message of the move before the reload.
+	 */
+	function sayAfterReload() {
+		var moved = null;
+		try {
+			moved = JSON.parse( window.sessionStorage.getItem( MOVED_KEY ) || 'null' );
+			window.sessionStorage.removeItem( MOVED_KEY );
+		} catch ( e ) {}
+		if ( moved && moved.message && moved.site === window.location.pathname && Date.now() - moved.time < 60000 ) {
+			announce( moved.message, false, moved.previous ? { label: i18n.undo, run: function () {
+				undoMove( moved.previous );
+			} } : null );
+		}
+	}
+
 	function afterMove() {
 		if ( 'list' === data.mode ) {
 			window.location.reload();
@@ -395,7 +436,7 @@
 		} );
 		return chain
 			.then( function () {
-				announce( i18n.undone );
+				say( i18n.undone, null );
 				return afterMove();
 			} )
 			.catch( function ( error ) {
@@ -411,10 +452,7 @@
 				if ( result.skipped ) {
 					message += ' ' + sprintf( i18n.skipped, result.skipped );
 				}
-				// The list view reloads the page, which would drop the undo button.
-				announce( message, false, result.moved && 'list' !== data.mode ? { label: i18n.undo, run: function () {
-					undoMove( result.previous );
-				} } : null );
+				say( message, result.moved ? result.previous : null );
 				return afterMove();
 			} )
 			.catch( function ( error ) {
@@ -788,6 +826,9 @@
 		var $library = $( '<ul class="mlab-media-folder-fixed"></ul>' );
 		$( '<li class="mlab-media-folder-item"></li>' )
 			.append( makeRow( { target: '', label: i18n.all, count: state.totals.all, icon: 'dashicons-admin-media', current: '' === state.current, title: sprintf( i18n.countNote, state.totals.all, state.totals.entries ) } ) )
+			.appendTo( $library );
+		$( '<li class="mlab-media-folder-item"></li>' )
+			.append( makeRow( { target: FAVORITES, label: i18n.favorites, count: state.totals.favorites || 0, icon: 'dashicons-star-filled', current: FAVORITES === state.current, title: state.totals.favorites ? '' : i18n.noFavorites } ) )
 			.appendTo( $library );
 		$tree.append( section( i18n.library ), $library );
 
@@ -1188,10 +1229,10 @@
 			}
 			var ok = false;
 			if ( 'files' === drag.type ) {
-				ok = target === UNFILED || ( '' !== target && ! isTask( target ) );
+				ok = target === UNFILED || isFolder( target );
 			} else if ( 'folder' === drag.type ) {
 				var to = target === '' ? 0 : parseInt( target, 10 );
-				ok = ! isTask( target ) && to !== drag.id && ! ( to && isDescendant( to, drag.id ) );
+				ok = ( '' === target || isFolder( target ) ) && to !== drag.id && ! ( to && isDescendant( to, drag.id ) );
 			}
 			if ( ok ) {
 				event.preventDefault();
@@ -1647,12 +1688,31 @@
 				}
 			} );
 		}
+		var $details = window.mlabMediaFolderDetails ? $( '<button type="button" class="button"></button>' ).text( i18n.details ).on( 'click', function () {
+			var selection = gridSelection();
+			var ids = selection ? selection.pluck( 'id' ) : [];
+			if ( ids.length ) {
+				window.mlabMediaFolderDetails( ids, function ( response ) {
+					announce( sprintf( i18n.detailsSaved, response.saved ) + ( response.skipped ? ' ' + sprintf( i18n.skipped, response.skipped ) : '' ) );
+					// Open details must show the new texts.
+					ids.forEach( function ( id ) {
+						var model = wp.media.attachment( id );
+						if ( model && model.get( 'url' ) ) {
+							model.fetch();
+						}
+					} );
+				} );
+			}
+		} ) : null;
 		var $cancel = $( '<button type="button" class="button"></button>' ).text( i18n.cancel );
 		var $move = $( '<select class="mlab-media-folder-bulkbar-move"></select>' ).attr( 'aria-label', i18n.moveSelected );
 		var moveSignature = '';
 		var loadingAll = false;
 
 		$bar.append( $count, $hint, $all, $move );
+		if ( $details ) {
+			$bar.append( $details );
+		}
 		if ( $ai ) {
 			$bar.append( $ai );
 		}
@@ -1743,6 +1803,9 @@
 			$hint.prop( 'hidden', count > 0 );
 			fillMove();
 			$move.prop( 'disabled', ! count );
+			if ( $details ) {
+				$details.prop( 'disabled', ! count );
+			}
 			if ( $rights ) {
 				$rights.prop( 'disabled', ! count );
 			}
@@ -1863,10 +1926,32 @@
 			refreshGrid();
 			reload();
 		} );
+		$( document ).on( 'mlab-media-folder-favorites', function ( event, count ) {
+			state.totals.favorites = count;
+			renderTree();
+			if ( FAVORITES === state.current ) {
+				refreshGrid();
+			}
+		} );
+		window.mlabMediaFolderTree = {
+			folders: flatFolders,
+			current: selectedFolderId,
+			show: function ( id ) {
+				if ( 'list' === data.mode ) {
+					applyFilter( String( id ) );
+					return;
+				}
+				reload().then( function () {
+					applyFilter( String( id ) );
+					refreshGrid();
+				} );
+			},
+		};
 		renderBanner();
 		bindSidebar();
 		bindPanel();
 		bindFileDrag();
+		sayAfterReload();
 		if ( 'grid' === data.mode ) {
 			bindSweep();
 			bindSelectionBar( $wrap );

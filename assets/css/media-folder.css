@@ -1476,3 +1476,11 @@ body.mlab-mf-inspector-open #wpbody-content{padding-right:0!important}
 .mlab-mf-delete-files ul li{margin:2px 0}
 .mlab-mf-delete-warning{padding:10px 12px;border-radius:10px;background:#fffaeb;color:#93370d}
 .mlab-mf-delete .mlab-mf-delete-go{border-color:#d92d20;color:#b42318}
+
+/* 3.6: folder upload, details for several files, favourites */
+.mlab-mf-rights-form textarea,.mlab-mf-rights-form select{width:100%;max-width:none;min-height:42px;padding:8px 10px;border:1px solid #d0d5dd;border-radius:10px;font-size:16px}
+.mlab-mf-folder-upload progress{width:100%;height:12px;margin-bottom:16px;accent-color:#f2aa00}
+.mlab-mf-folder-upload [role="status"]{overflow-wrap:anywhere}
+.mlab-mf-upload-list{max-height:30vh;margin:0 0 16px;padding-left:18px;overflow:auto;list-style:disc;color:#667085;overflow-wrap:anywhere}
+.mlab-mf-favorite{display:inline-flex!important;align-items:center;gap:6px}
+.mlab-mf-favorite .dashicons-star-filled{color:#f2aa00}
