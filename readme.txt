@@ -4,7 +4,7 @@ Tags: media, folders, media library, organize, drag and drop
 Requires at least: 6.5
 Tested up to: 7.1.3
 Requires PHP: 8.0
-Stable tag: 3.1.0
+Stable tag: 3.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -50,12 +50,19 @@ Developer hooks
 * `mlab_media_folder_use_capability` (default `upload_files`): who can see folders and move files.
 * `mlab_media_folder_manage_capability` (default `upload_files`): who can create folders and rename, move and delete their own.
 * `mlab_media_folder_manage_others_capability` (default `edit_others_posts`): who can also change folders created by others.
+* `mlab_media_folder_large_file_bytes` (default 1 MB): from which size a file is listed under "Large files".
+* Action `mlab_media_folder_file_replaced`: runs after a file was replaced, for example to clear a cache.
 * `mlab_media_folder_audit_capability` (default `manage_options`): who can manually restart full Media Health audits.
 * REST namespace `mlab-media-folder/v1`: `GET/POST /folders`, `PATCH/DELETE /folders/{id}`, `POST /assign`.
 * `mlab_media_folder_update_repository` (default `momentumlab-ch/mlab-media-folder`): GitHub repository that is checked for updates.
 * Define `MLAB_MEDIA_FOLDER_KEEP_DATA` as `true` to keep the folders when the plugin is deleted.
 
 == Changelog ==
+
+= 3.2.0 =
+* New: describe images one by one. One image, one field, "Save and next". Purely decorative images can be marked and leave the list.
+* New: "Large files" lists heavy files, largest first.
+* New in Pro: replace a file and keep its address. All image sizes and older addresses show the new file.
 
 = 3.1.0 =
 * Security: folder restrictions now also apply in the WordPress media REST API, media dialogs, XML-RPC and to editing and deleting.

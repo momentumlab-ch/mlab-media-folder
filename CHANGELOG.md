@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.2.0] - 2027-01-01
+
+### Added
+- Describe images one by one: a dialog shows one image and one field, saves with Enter and continues. Images can be skipped or marked as decoration, which removes them from "No alt text". With Pro and an API key it offers a suggestion.
+- Smart View "Large files": files from 1 MB, largest first. Filter `mlab_media_folder_large_file_bytes` changes the limit.
+- Pro: "Replace file" in the Inspector. The new file must have the same type and takes over the address of the old one. Image sizes are created again, and sizes that no longer exist keep working with the new content. If a step fails or the server stops, the old files are put back. Files used by several entries are refused.
+- Action `mlab_media_folder_file_replaced` for cache and CDN plugins.
+
 ## [3.1.0] - 2027-01-01
 
 ### Security

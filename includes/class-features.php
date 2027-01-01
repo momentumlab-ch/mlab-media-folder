@@ -79,6 +79,8 @@ final class Features {
 			'bulk_workflow',
 			'global_search',
 			'inspector',
+			'alt_queue',
+			'large_files',
 			'media_health',
 			'migration',
 			'mobile_workspace',
@@ -92,6 +94,7 @@ final class Features {
 			'dynamic_views',
 			'advanced_automation',
 			'advanced_folder_style',
+			'file_replace',
 		);
 
 		$available = in_array( $feature, $free, true )
@@ -118,6 +121,8 @@ final class Features {
 			'bulk_workflow'         => 'free',
 			'global_search'         => 'free',
 			'inspector'             => 'free',
+			'alt_queue'             => 'free',
+			'large_files'           => 'free',
 			'media_health'          => 'free',
 			'migration'             => 'free',
 			'mobile_workspace'      => 'free',
@@ -129,6 +134,7 @@ final class Features {
 			'dynamic_views'         => 'pro',
 			'advanced_automation'   => 'pro',
 			'advanced_folder_style' => 'pro',
+			'file_replace'          => 'pro',
 		);
 
 		$out = array();

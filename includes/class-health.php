@@ -61,13 +61,17 @@ final class Health {
 	 * @param mixed  $meta_value Meta value.
 	 */
 	public static function maybe_clear_file_cache( $meta_id, $post_id, $meta_key, $meta_value ) {
-		unset( $meta_id, $meta_value );
+		unset( $meta_id );
 		if ( 'attachment' !== get_post_type( $post_id ) ) {
 			return;
 		}
 		if ( '_wp_attached_file' === $meta_key ) {
 			self::clear_cache();
-		} elseif ( '_wp_attachment_image_alt' === $meta_key ) {
+		} elseif ( in_array( $meta_key, array( Alt_Queue::ALT_META, Alt_Queue::DECORATIVE_META ), true ) ) {
+			if ( Alt_Queue::ALT_META === $meta_key && is_string( $meta_value ) && '' !== trim( $meta_value ) ) {
+				// An image with a text is no decoration.
+				delete_post_meta( $post_id, Alt_Queue::DECORATIVE_META );
+			}
 			Folders::clear_cache();
 		}
 	}

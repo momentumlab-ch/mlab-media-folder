@@ -1419,3 +1419,31 @@ body.mlab-mf-inspector-open #wpbody-content{padding-right:0!important}
 @media(prefers-reduced-motion:reduce){
 	.mlab-mf-shell *{transition:none!important}
 }
+
+/* ---------- 3.2 describe images, replace file ---------- */
+.mlab-mf-alt{width:min(920px,calc(100vw - 32px));max-width:none;max-height:calc(100vh - 32px);padding:0;border:0;border-radius:16px;background:#fff;color:#101828;box-shadow:0 24px 70px rgba(16,24,40,.28);font-family:Montserrat,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.mlab-mf-alt::backdrop{background:rgba(16,24,40,.55)}
+.mlab-mf-alt-head{display:flex;align-items:center;gap:14px;padding:14px 18px;border-bottom:1px solid #eaecf0}
+.mlab-mf-alt-head h2{margin:0;font-size:16px}
+.mlab-mf-alt-progress{margin-left:auto;color:#667085;font-size:13px}
+.mlab-mf-alt-body{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px;padding:18px}
+.mlab-mf-alt-image{display:grid;place-items:center;min-height:240px;border-radius:12px;background:#f2f4f7}
+.mlab-mf-alt-image img{max-width:100%;max-height:58vh;border-radius:8px}
+.mlab-mf-alt-form label{display:block;margin-bottom:6px;font-size:14px;font-weight:600}
+.mlab-mf-alt-form textarea{width:100%;padding:10px;border:1px solid #d0d5dd;border-radius:10px;font-size:16px}
+.mlab-mf-alt-file{margin-top:0;color:#667085;overflow-wrap:anywhere}
+.mlab-mf-alt-hint{color:#667085}
+.mlab-mf-alt-status{min-height:1.5em;color:#b42318}
+.mlab-mf-alt-actions,.mlab-mf-replace-actions{display:flex;flex-wrap:wrap;gap:8px}
+.mlab-mf-alt-body>.spinner,.mlab-mf-alt-end{grid-column:1/-1;float:none;margin:20px auto}
+.mlab-mf-alt-body>.button{grid-column:1/-1;justify-self:center}
+.mlab-mf-replace-open{margin-left:8px!important}
+.mlab-mf-replace{margin:12px 0;padding:14px;border:1px solid #f5d67e;border-radius:13px;background:#fffdf6}
+.mlab-mf-replace[hidden]{display:none}
+.mlab-mf-replace img{display:block;max-width:100%;max-height:160px;border-radius:8px}
+@media(max-width:782px){
+	.mlab-mf-alt-body{grid-template-columns:minmax(0,1fr);gap:12px;padding:14px}
+	.mlab-mf-alt-image{min-height:120px}
+	.mlab-mf-alt-image img{max-height:32vh}
+	.mlab-mf-alt .button,.mlab-mf-replace .button{min-height:44px}
+}

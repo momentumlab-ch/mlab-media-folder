@@ -103,7 +103,7 @@
 				'<div><dt>' + escapeHtml( data.workspaceI18n.author ) + '</dt><dd>' + escapeHtml( item.author || '—' ) + '</dd></div>' +
 				'<div><dt>' + escapeHtml( data.workspaceI18n.usage ) + '</dt><dd>' + escapeHtml( item.usage && item.usage.length ? item.usage.join( ' · ' ) : '—' ) + '</dd></div>' +
 				'<div><dt>' + escapeHtml( data.workspaceI18n.size ) + '</dt><dd>' + escapeHtml( size ) + '</dd></div>' +
-				'<div><dt>' + escapeHtml( data.workspaceI18n.altText ) + '</dt><dd>' + escapeHtml( item.alt_text || '—' ) + '</dd></div>' +
+				'<div><dt>' + escapeHtml( data.workspaceI18n.altText ) + '</dt><dd>' + escapeHtml( item.alt_text || ( item.decorative ? data.workspaceI18n.decorative : '—' ) ) + '</dd></div>' +
 				'<div><dt>' + escapeHtml( data.workspaceI18n.tags ) + '</dt><dd>' + tags + '</dd></div>' +
 			'</dl>' +
 			'<div class="mlab-mf-inspector-health">' +
@@ -114,6 +114,9 @@
 			( item.ai.available ? '<div class="mlab-mf-ai-box"><strong>' + escapeHtml( data.workspaceI18n.aiMetadata ) + '</strong><p>' + escapeHtml( item.ai.key ? data.workspaceI18n.aiReady : data.workspaceI18n.aiNeedsKey ) + '</p><button type="button" class="button mlab-mf-ai-suggest" data-id="' + item.id + '"' + ( item.ai.key ? '' : ' disabled' ) + '>' + escapeHtml( data.workspaceI18n.generate ) + '</button><div class="mlab-mf-ai-output"></div></div>' : '' )
 		).addClass( 'is-open' ).removeAttr( 'hidden' );
 		$inspector.find( '.mlab-mf-inspector-meta' ).before( editLink( item.id ) );
+		if ( item.replace ) {
+			$inspector.find( '.mlab-mf-inspector-edit' ).after( replaceBox( item ) );
+		}
 		$( 'body' ).addClass( 'mlab-mf-inspector-open' );
 	}
 
@@ -127,6 +130,72 @@
 		return $( '<a class="button button-primary mlab-mf-inspector-edit"></a>' )
 			.attr( { href: data.itemUrl + id, 'data-id': id } )
 			.text( data.workspaceI18n.edit );
+	}
+
+	/**
+	 * "Replace file": choose, check, confirm.
+	 *
+	 * @param {Object} item Attachment data.
+	 * @return {jQuery} Button, file field and confirmation.
+	 */
+	function replaceBox( item ) {
+		var text = data.workspaceI18n;
+		var $confirm = $( '<div class="mlab-mf-replace" hidden></div>' );
+		var $file = $( '<input type="file" hidden>' ).attr( 'accept', item.replace );
+		var $button = $( '<button type="button" class="button mlab-mf-replace-open"></button>' ).text( text.replace ).on( 'click', function () {
+			$file.trigger( 'click' );
+		} );
+
+		$file.on( 'change', function () {
+			var file = $file[ 0 ].files[ 0 ];
+			if ( ! file ) {
+				return;
+			}
+			var url = 0 === file.type.indexOf( 'image/' ) ? window.URL.createObjectURL( file ) : '';
+			var $status = $( '<p class="mlab-mf-replace-status" role="status"></p>' );
+			var $now = $( '<button type="button" class="button button-primary"></button>' ).text( text.replaceNow );
+			var $cancel = $( '<button type="button" class="button"></button>' ).text( text.cancel );
+
+			function close() {
+				if ( url ) {
+					window.URL.revokeObjectURL( url );
+				}
+				$file.val( '' );
+				$confirm.prop( 'hidden', true ).empty();
+				$button.prop( 'hidden', false );
+			}
+			$cancel.on( 'click', close );
+			$now.on( 'click', function () {
+				var body = new window.FormData();
+				body.append( 'file', file );
+				$now.add( $cancel ).prop( 'disabled', true );
+				$status.text( text.replacing );
+				wp.apiFetch( { path: data.restPath + '/replace/' + item.id, method: 'POST', body: body } )
+					.then( function ( response ) {
+						close();
+						if ( inspectedId === item.id ) {
+							renderInspector( response );
+							$inspector.find( '.mlab-mf-inspector-meta' ).before( $( '<p class="mlab-mf-replace-status" role="status"></p>' ).text( text.replaced ) );
+						}
+						$( document ).trigger( 'mlab-media-folder-changed' );
+					} )
+					.catch( function ( error ) {
+						$now.add( $cancel ).prop( 'disabled', false );
+						$status.text( error && error.message ? error.message : text.error );
+					} );
+			} );
+
+			$button.prop( 'hidden', true );
+			$confirm.empty().append(
+				url ? $( '<img alt="">' ).attr( 'src', url ) : '',
+				$( '<p></p>' ).append( $( '<strong></strong>' ).text( text.newFile + ': ' ), document.createTextNode( file.name + ' · ' + Math.round( file.size / 1024 ) + ' KB' ) ),
+				$( '<p></p>' ).text( text.replaceInfo ),
+				$status,
+				$( '<div class="mlab-mf-replace-actions"></div>' ).append( $now, $cancel )
+			).prop( 'hidden', false );
+			$now.trigger( 'focus' );
+		} );
+		return $button.add( $file ).add( $confirm );
 	}
 
 	/**

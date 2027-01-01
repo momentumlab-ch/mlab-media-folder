@@ -387,8 +387,10 @@ final class Rest_Controller {
 				'health'      => array(
 					'duplicate' => in_array( $id, $health['duplicate'], true ),
 					'missing'   => in_array( $id, $health['missing'], true ),
-					'no_alt'    => wp_attachment_is_image( $id ) && '' === trim( (string) get_post_meta( $id, '_wp_attachment_image_alt', true ) ),
+					'no_alt'    => Alt_Queue::is_missing( $id ),
 				),
+				'decorative'  => (bool) get_post_meta( $id, Alt_Queue::DECORATIVE_META, true ),
+				'replace'     => File_Replace::accepts( $id ),
 				'ai'          => array(
 					'available' => Features::available( 'ai_metadata' ),
 					'key'       => 'none' !== Automation_Settings::api_key_source(),
