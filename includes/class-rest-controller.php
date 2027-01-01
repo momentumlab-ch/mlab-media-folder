@@ -243,6 +243,20 @@ final class Rest_Controller {
 	}
 
 	/**
+	 * Permission: read or change one attachment (Inspector, AI metadata).
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return bool
+	 */
+	public function can_edit_attachment( $request ) {
+		$id = (int) $request['id'];
+		return current_user_can( Plugin::use_capability() )
+			&& 'attachment' === get_post_type( $id )
+			&& current_user_can( 'edit_post', $id )
+			&& Folder_Permissions::can_access_attachment( $id );
+	}
+
+	/**
 	 * GET /folders
 	 *
 	 * @return WP_REST_Response
@@ -422,10 +436,7 @@ final class Rest_Controller {
 		}
 
 		if ( ! $rows ) {
-			$usage  = Usage_Audit::status();
-			$rows[] = ! empty( $usage['complete'] )
-				? __( 'No usage found by the completed background audit.', 'mlab-media-folder' )
-				: __( 'No direct usage found. Background usage audit is still running.', 'mlab-media-folder' );
+			$rows[] = __( 'No direct usage found. Page builders, links and theme settings are not checked.', 'mlab-media-folder' );
 		}
 
 		return $rows;

@@ -45,4 +45,10 @@ if ( strlen( Naming::render( str_repeat( '%imagename%-', 40 ), array( 'company_n
 	exit( 1 );
 }
 
+// The settings page renders this preview; a failure here breaks the whole page.
+if ( 'startbereich-eigergletscher-2026-11-16.jpg' !== Naming::preview( '%imagename%-%date%' ) ) {
+	fwrite( STDERR, "Naming preview test failed.\n" );
+	exit( 1 );
+}
+
 echo "Naming tests passed.\n";

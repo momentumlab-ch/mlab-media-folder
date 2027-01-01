@@ -21,6 +21,12 @@ final class Bulk_Optimize {
 	const BATCH  = 8;
 
 	/**
+	 * Switched off: the rebuild starts from the scaled file, so WordPress loses
+	 * the link to the uploaded original and the main URL changes.
+	 */
+	const ENABLED = false;
+
+	/**
 	 * Register cron hook.
 	 */
 	public function hooks(): void {
@@ -31,7 +37,7 @@ final class Bulk_Optimize {
 	 * Start a fresh rebuild.
 	 */
 	public static function start(): bool {
-		if ( ! Features::is_pro() ) {
+		if ( ! self::ENABLED || ! Features::is_pro() ) {
 			return false;
 		}
 
@@ -60,7 +66,7 @@ final class Bulk_Optimize {
 	public function run_batch(): void {
 		global $wpdb;
 
-		if ( ! Features::is_pro() ) {
+		if ( ! self::ENABLED || ! Features::is_pro() ) {
 			delete_option( self::OPTION );
 			return;
 		}

@@ -86,5 +86,11 @@ namespace {
 		exit( 1 );
 	}
 
+	// An untouched colour field sends the default; it must not colour the folder.
+	if ( '' !== Folder_Permissions::submitted_color( '#F2AA00', '' ) || '#112233' !== Folder_Permissions::submitted_color( '#112233', '' ) || '#f2aa00' !== Folder_Permissions::submitted_color( '#f2aa00', '#112233' ) ) {
+		fwrite( STDERR, "Folder colour test failed.\n" );
+		exit( 1 );
+	}
+
 	echo "Folder permission fail-safe tests passed.\n";
 }

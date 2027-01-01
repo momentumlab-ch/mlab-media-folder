@@ -4,7 +4,7 @@ Tags: media, folders, media library, organize, drag and drop
 Requires at least: 6.5
 Tested up to: 7.1.3
 Requires PHP: 8.0
-Stable tag: 3.0.1
+Stable tag: 3.0.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -17,7 +17,7 @@ Version 3.0 extends the native WordPress Media Library without replacing its cor
 * Unified workspace with global search across folders, filenames, titles and alt text.
 * Optional Inspector with folder, uploader, file size, alt text, tags and Media Health status.
 * Mobile folder drawer and Inspector bottom sheet.
-* Smart Views for Recent uploads, Potentially unused, Unfiled, No alt text, Not in a page, Duplicates and File missing.
+* Smart Views for Recent uploads, Unfiled, No alt text, Not in a page, Duplicates and File missing.
 * Existing 2.x folder, drag-and-drop, bulk, undo and Media Health functionality remains available in Free.
 * Free image optimization can create WebP derivatives for new uploads while uploaded originals remain untouched.
 * Pro unlock `mlab-media-folder-pro` adds customer-owned AI metadata, glossary rules, naming rules, folder permissions, saved Dynamic Views, AVIF/privacy and bounded bulk automation.
@@ -54,6 +54,15 @@ Developer hooks
 * Define `MLAB_MEDIA_FOLDER_KEEP_DATA` as `true` to keep the folders when the plugin is deleted.
 
 == Changelog ==
+
+= 3.0.2 =
+* Fixed: the settings page loads completely again and can be saved.
+* Fixed: clicking a file in the grid shows its details; "Edit details" opens the WordPress view. Bulk select works by click again.
+* Fixed: Inspector and AI suggestions work again and check edit rights and folder access.
+* Fixed: folders and bulk select keep working after the details of a file were opened.
+* Fixed: the workspace header shows the brand again.
+* Fixed: saving the settings no longer colours every folder.
+* Withdrawn for now: "Potentially unused" (files used in page builders, links or theme settings were listed) and the rebuild of existing image sizes (it lost the link to the original).
 
 = 3.0.1 =
 * UX: Media Folder now renders as one integrated workspace matching the approved mock: shared header, left Folder/Smart Views column, native Media Library centre and right Inspector column.
