@@ -4,7 +4,7 @@ Tags: media, folders, media library, organize, drag and drop
 Requires at least: 6.5
 Tested up to: 7.1.3
 Requires PHP: 8.0
-Stable tag: 3.6.0
+Stable tag: 3.7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -56,6 +56,8 @@ Developer hooks
 * `mlab_media_folder_zip_max_bytes` (default 2 GB): largest folder download.
 * `mlab_media_folder_rights_notice_days` (default 30): how many days in advance expiring image rights are listed.
 * `mlab_media_folder_duplicate_upload_max_bytes` (default 200 MB, 0 = off): up to which size an upload is compared with the library.
+* `mlab_media_folder_merge_hosts`: hosts whose upload addresses belong to the website when duplicates are merged, for example a CDN.
+* Action `mlab_media_folder_references_changed`: runs after duplicates were merged or a merge was undone, for example to clear a page cache.
 * Action `mlab_media_folder_file_replaced`: runs after a file was replaced, for example to clear a cache.
 * `mlab_media_folder_protect_used_files` (default true): whether files in use are protected from a final delete.
 * `mlab_media_folder_usage_ids`: adds files that a post, term, user or the settings use in a way the plugin does not know.
@@ -66,6 +68,10 @@ Developer hooks
 * Define `MLAB_MEDIA_FOLDER_KEEP_DATA` as `true` to keep the folders when the plugin is deleted.
 
 == Changelog ==
+
+= 3.7.0 =
+* New (Pro): merge duplicates. Choose the file that stays, all pages then use it and the copies go to the trash.
+* A preview shows every place before anything changes. You can undo a merge for 30 days.
 
 = 3.6.0 =
 * New: upload a whole folder from your computer. Subfolders become media folders.

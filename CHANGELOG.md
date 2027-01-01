@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.7.0] - 2027-01-01
+
+### Added
+- Merge duplicates (Pro, administrators). In the view "Duplicates", choose the file that stays. A preview lists every place that will change; then all references to the copy point to the original and the copy goes to the trash. Covers blocks, classic content, shortcodes, Elementor, Divi content, featured images, WooCommerce galleries and downloads, ACF fields, terms, profiles, logo, icon and theme settings.
+- Undo for 30 days, or until WordPress empties the trash if that is earlier. Places that were changed since then stay as they are and are named.
+- Action `mlab_media_folder_references_changed` after a merge or undo, for example to clear a page cache.
+
+### Safety
+- Every new value is checked before it is written: the copy must be gone and all other references unchanged. Otherwise nothing is changed and the place is listed for changing by hand. This applies to widgets, settings of other plugins, stored PHP objects, links to the attachment page, upload addresses on other hosts (filter `mlab_media_folder_merge_hosts` for a CDN) and fields whose meaning is not certain.
+- The old values are saved first. If something changes in between, everything is taken back. An interrupted merge can be undone.
+- No merge for files with different image rights or languages, and for pages that are open in the editor.
+
 ## [3.6.0] - 2027-01-01
 
 ### Added

@@ -102,6 +102,8 @@ delete_option( 'mlab_mf_usage_db' );
 delete_metadata( 'user', 0, $GLOBALS['wpdb']->get_blog_prefix() . 'mlab_mf_favorites', '', true );
 
 global $wpdb;
+// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Saved values of merged duplicates.
+$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( 'mlab_mf_merge' ) . '%' ) );
 // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Removes the table of this plugin.
 $wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . 'mlab_mf_usage' ) );
 delete_post_meta_by_key( '_mlab_mf_replace_state' );

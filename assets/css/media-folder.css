@@ -1484,3 +1484,20 @@ body.mlab-mf-inspector-open #wpbody-content{padding-right:0!important}
 .mlab-mf-upload-list{max-height:30vh;margin:0 0 16px;padding-left:18px;overflow:auto;list-style:disc;color:#667085;overflow-wrap:anywhere}
 .mlab-mf-favorite{display:inline-flex!important;align-items:center;gap:6px}
 .mlab-mf-favorite .dashicons-star-filled{color:#f2aa00}
+
+/* 3.7: merge duplicates */
+.mlab-mf-merge{width:min(760px,calc(100vw - 32px))}
+.mlab-mf-merge>p,.mlab-mf-merge-body,.mlab-mf-merge>.mlab-mf-alt-actions{margin:0;padding:14px 18px 0;font-size:14px}
+.mlab-mf-merge>.mlab-mf-alt-status{color:#344054;font-weight:600;outline:0}
+.mlab-mf-merge>.mlab-mf-alt-actions{padding-bottom:18px}
+.mlab-mf-merge-group{margin:0 0 16px;padding:12px 14px;border:1px solid #eaecf0;border-radius:12px}
+.mlab-mf-merge-group legend{padding:0 6px;font-weight:600}
+.mlab-mf-merge-group label{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 0}
+.mlab-mf-merge-group label span{min-width:0;overflow-wrap:anywhere}
+.mlab-mf-merge-group label input{flex:none;margin:0}
+.mlab-mf-merge-group label img{flex:none;border-radius:6px;object-fit:cover}
+.mlab-mf-merge-group small{display:block;color:#667085}
+.mlab-mf-merge-plan{overflow-wrap:anywhere}
+.mlab-mf-merge-plan ul{max-height:26vh;margin:4px 0 10px;padding-left:18px;overflow:auto;list-style:disc}
+.mlab-mf-merge-plan .is-problem{color:#b42318}
+.mlab-mf-merge-last li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid #eaecf0}
