@@ -105,7 +105,7 @@ final class Health {
 		// The incremental audit covers the entire library only after completion.
 		// During a scan, keep the bounded synchronous results available.
 		$missing = ! empty( $audit['complete'] ) && isset( $audit['missing'] ) && is_array( $audit['missing'] )
-			? array_map( 'absint', $audit['missing'] )
+			? array_values( array_filter( array_map( 'absint', $audit['missing'] ), static fn( int $id ): bool => ! in_array( get_post_status( $id ), array( 'trash', false ), true ) ) )
 			: self::find_missing();
 		$result  = array(
 			'duplicate' => array_values( array_unique( array_merge( $groups['all'], $content_duplicates ) ) ),
