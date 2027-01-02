@@ -21,7 +21,9 @@ use MomentumLab\MediaFolder\Health;
 
 $health = new Health();
 $property = new ReflectionProperty( Health::class, 'protected_paths' );
-$property->setAccessible( true );
+if ( PHP_VERSION_ID < 80100 ) {
+	$property->setAccessible( true );
+}
 $property->setValue(
 	$health,
 	array(
